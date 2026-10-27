@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import logging
+import os
+import time
 from typing import Any
 
 from octop_gateway.channel import BaseChannel, MessageProcessor
@@ -34,6 +37,52 @@ from octop.infra.utils.locale import resolve_locale
 logger = logging.getLogger(__name__)
 
 WS_CHANNEL_ID = "octop-dashboard"
+
+# A turn that stops producing chunks for this long is almost certainly stuck.
+# Only the stack dump fires — the turn is never cancelled from here.
+TURN_STALL_DUMP_S = float(os.environ.get("OCTOP_TURN_STALL_DUMP_S", "600") or 600)
+
+
+def _dump_turn_stacks(thread_id: str, idle_s: float) -> None:
+    """Log the asyncio stacks of a turn that stopped producing chunks.
+
+    A hung turn leaves no trace today: no CPU, no network, no log line, and the
+    dashboard keeps showing 生成中 forever. ``faulthandler`` only covers OS
+    threads, so the awaiting coroutines are read from ``asyncio.all_tasks()``.
+    """
+    lines = [
+        f"turn stalled {idle_s:.0f}s with no chunk (thread={thread_id}); asyncio stacks:"
+    ]
+    for task in asyncio.all_tasks():
+        stack = task.get_stack(limit=8)
+        if not stack:
+            continue
+        coro = task.get_coro()
+        name = getattr(coro, "__qualname__", None) or repr(coro)
+        lines.append(f"  task {task.get_name()} coro={name}")
+        for frame in stack:
+            lines.append(
+                f"    {frame.f_code.co_filename}:{frame.f_lineno} in {frame.f_code.co_name}"
+            )
+    logger.error("\n".join(lines))
+
+
+async def _watch_turn_stall(state: dict[str, Any], thread_id: str) -> None:
+    """Dump stacks once per stall window while a turn is marked active."""
+    interval = max(5.0, min(60.0, TURN_STALL_DUMP_S / 4))
+    while True:
+        await asyncio.sleep(interval)
+        idle = time.monotonic() - float(state.get("last_chunk_at") or 0.0)
+        if idle < TURN_STALL_DUMP_S:
+            state["dumped"] = False
+            continue
+        if state.get("dumped"):
+            continue
+        state["dumped"] = True
+        try:
+            _dump_turn_stacks(thread_id, idle)
+        except Exception:  # noqa: BLE001 - diagnostics must never break a turn
+            logger.exception("turn stall stack dump failed thread=%s", thread_id)
 
 
 class WebSocketChannel(BaseChannel):
@@ -165,6 +214,8 @@ class WebSocketChannel(BaseChannel):
         self._hub.mark_turn_active(thread_id)
         failed = False
         stream = None
+        stall_state: dict[str, Any] = {"last_chunk_at": time.monotonic(), "dumped": False}
+        stall_task = asyncio.create_task(_watch_turn_stall(stall_state, thread_id))
         try:
             await self._hub.push_to_thread(
                 thread_id,
@@ -182,6 +233,7 @@ class WebSocketChannel(BaseChannel):
                 preempted = False
                 stream = processor.iter_turn_chunks(current)
                 async for chunk in stream:
+                    stall_state["last_chunk_at"] = time.monotonic()
                     chunk_type = str(chunk.get("type") or "") if isinstance(chunk, dict) else ""
                     if preempted and chunk_type not in ("done", "error"):
                         # Cancel already landed at the tool boundary. Later
@@ -306,6 +358,7 @@ class WebSocketChannel(BaseChannel):
             except Exception:
                 logger.exception("websocket failed to deliver error frame thread=%s", thread_id)
         finally:
+            stall_task.cancel()
             discarded = self._steer.end_turn(thread_id, failed=failed)
             self._hub.mark_turn_idle(thread_id)
             if stream is not None:

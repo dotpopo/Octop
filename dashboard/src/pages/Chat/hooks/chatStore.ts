@@ -698,6 +698,49 @@ function armStreamWatchdog(sessionId: string): void {
   );
 }
 
+/**
+ * Reconcile a sticky `isStreaming` with the server's `turn_active`.
+ *
+ * A turn that dies without a terminal frame (cancel, crash, dropped socket)
+ * leaves the footer stuck on 生成中 forever: the sticky-seal watchdog above
+ * only fires once the socket is *closed*, and an idle-but-open socket never
+ * delivers another frame — so it re-arms on every check. The tool card stays
+ * on 执行中 for the same reason, and the context ring freezes at the last
+ * completed measurement.
+ *
+ * `GET …/history` already reports the server's truth (`turn_active`). Use it:
+ * whenever history is (re)loaded and the server says no turn is running, seal
+ * the local stream instead of waiting for a frame that will never arrive.
+ */
+export function reconcileTurnActive(
+  sessionId: string,
+  turnActive: boolean,
+): void {
+  if (turnActive) return;
+  const state = sessionStates.get(sessionId);
+  if (!state || !state.isStreaming) return;
+  // send → subscribe race: a turn that just started can still read as
+  // inactive for a moment. Keep it while the socket is live and recent.
+  if (isLiveSocketOpen(sessionId)) {
+    const lastActivityAt = streamActivityAt.get(sessionId) ?? null;
+    if (
+      lastActivityAt !== null &&
+      Date.now() - lastActivityAt < STREAM_STALE_WITHOUT_SOCKET_MS
+    ) {
+      return;
+    }
+  }
+  clearStreamingFlags(state);
+  state.streamMsg = "";
+  state.streamId = "";
+  state.streamBlockType = "";
+  sealInFlightAssistantMessages(state);
+  finalizeHostTurn(state, sessionId);
+  clearStreamActivity(sessionId);
+  notify(state);
+  emitStreamEvent({ kind: "streamEnd", sessionId });
+}
+
 // ── Public API ────────────────────────────────────────────────────────────
 
 /** Subscribe to state changes for a session. Returns unsubscribe fn. */

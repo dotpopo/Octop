@@ -1012,6 +1012,9 @@ export function useChat(
               : loaded.nextCursor,
           },
         );
+        // Server truth beats a sticky local stream: a turn that died without a
+        // terminal frame would otherwise keep the footer on 生成中 forever.
+        chatStore.reconcileTurnActive(key, loaded.turnActive);
         setHistoryError(false);
         attachAfterHistory(key, targetThreadId);
       } catch {
@@ -1115,6 +1118,7 @@ export function useChat(
           hasMore,
           nextOffset,
           nextCursor,
+          turnActive,
         } = await loadThreadHistory(agentId, key, { offset: 0 });
         // Stale after a concurrent loadHistory / newer refresh — drop apply only.
         if (loadGenRef.current !== gen) return;
@@ -1137,6 +1141,7 @@ export function useChat(
             nextCursor: keptOlder ? current.historyNextCursor : nextCursor,
           },
         );
+        chatStore.reconcileTurnActive(key, turnActive);
         setHistoryError(false);
       } catch {
         if (loadGenRef.current === gen) {
