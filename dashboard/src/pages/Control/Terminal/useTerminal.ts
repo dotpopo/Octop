@@ -23,7 +23,11 @@ export interface TerminalCallbacks {
   /** Scrollback replay from the server (on re-attach). Reset + write. */
   onHistory?: (data: string) => void;
   onExit?: (code: number) => void;
-  onStateChange?: (state: TerminalConnState) => void;
+  /** State updates; `errorMessage` carries the last server error if any. */
+  onStateChange?: (
+    state: TerminalConnState,
+    errorMessage?: string | null,
+  ) => void;
 }
 
 export interface TerminalSession {
@@ -34,6 +38,8 @@ export interface TerminalSession {
   connState: TerminalConnState;
   /** True once the shell exited — suppresses auto-reconnect. */
   exited: boolean;
+  /** Last server-side error message (surfaced in the reconnect overlay). */
+  lastError: string | null;
   reconnectAttempts: number;
   reconnectTimer: ReturnType<typeof setTimeout> | null;
   /** Live UI listeners (chat dock + workbench may both attach). */
@@ -137,6 +143,7 @@ function emptySession(id: string, agentId = ""): TerminalSession {
     ws: null,
     connState: "connecting",
     exited: false,
+    lastError: null,
     reconnectAttempts: 0,
     reconnectTimer: null,
     listeners: new Set(),
@@ -204,7 +211,7 @@ function fanOut(
 
 function setConnState(session: TerminalSession, state: TerminalConnState) {
   session.connState = state;
-  fanOut(session, (cbs) => cbs.onStateChange?.(state));
+  fanOut(session, (cbs) => cbs.onStateChange?.(state, session.lastError));
   emitStore();
 }
 
@@ -266,6 +273,7 @@ function openWs(session: TerminalSession) {
   ws.onopen = () => {
     if (isStale()) return;
     session.reconnectAttempts = 0;
+    session.lastError = null;
     setConnState(session, "connected");
     if (session.pendingCols && session.pendingRows) {
       try {
@@ -308,6 +316,7 @@ function openWs(session: TerminalSession) {
         fanOut(session, (cbs) => cbs.onExit?.(msg.code ?? 0));
       } else if (msg.type === "error") {
         console.error("[Terminal] Server error:", msg.message);
+        session.lastError = msg.message || null;
         session.exited = true;
         clearReconnectTimer(session);
         setConnState(session, "error");
@@ -331,6 +340,7 @@ function openWs(session: TerminalSession) {
       return;
     }
     if (ev.code === 1011 || (ev.code >= 4000 && ev.code < 5000)) {
+      if (!session.lastError) session.lastError = ev.reason || null;
       session.exited = true;
       clearReconnectTimer(session);
       setConnState(session, "error");

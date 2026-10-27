@@ -70,7 +70,7 @@ from octop.api.common.agent_workspace import resolve_agent_workspace_dir
 from octop.api.deps import get_server, require_permission, resolve_user_from_token
 from octop.infra.errors import ErrorCode, OctopError
 from octop.infra.users.permissions import user_has_permission
-from octop.infra.utils import posix_compat
+from octop.infra.utils import posix_compat, win_pty
 
 logger = logging.getLogger(__name__)
 
@@ -89,14 +89,16 @@ _MAX_SCROLLBACK_BYTES = 512 * 1024
 _DETACH_GRACE_SECONDS = 300.0
 
 _TERMINAL_UNSUPPORTED_REASON = (
-    "Interactive web terminal is not supported on Windows. "
-    "Use Linux or macOS, or run commands via the agent chat interface."
+    "Interactive web terminal needs Windows 10 1809+ (ConPTY) or a POSIX "
+    "platform with PTY support; run commands via the agent chat interface instead."
 )
 
 
 def terminal_supported() -> tuple[bool, str]:
     """Return ``(supported, reason_if_unsupported)`` for the PTY WebSocket terminal."""
-    if os.name != "posix":
+    if os.name == "nt":
+        if win_pty.available():
+            return True, ""
         return False, _TERMINAL_UNSUPPORTED_REASON
     try:
         import fcntl  # noqa: F401
@@ -113,6 +115,44 @@ def _set_winsize(fd: int, cols: int, rows: int) -> None:
         posix_compat.set_winsize(fd, cols, rows)
     except Exception as exc:  # pragma: no cover - defensive
         logger.debug("failed to set winsize: %s", exc)
+
+
+# ── PTY master abstraction ──────────────────────────────────────────────────
+# POSIX sessions carry a raw master fd; Windows sessions carry a win_pty.WinPty
+# (ConPTY) object. The helpers below dispatch on the type so the session pump /
+# reader code stays platform-agnostic.
+
+
+def _pty_read(master: Any) -> bytes | None:
+    """One non-blocking read: ``bytes``, ``None`` if would-block, ``b""`` on EOF."""
+    if isinstance(master, int):
+        return _read_nonblock(master)
+    return master.read_available()
+
+
+def _pty_write(master: Any, data: bytes) -> None:
+    if isinstance(master, int):
+        os.write(master, data)
+    else:
+        master.write(data)
+
+
+def _pty_resize(master: Any, cols: int, rows: int) -> None:
+    try:
+        if isinstance(master, int):
+            _set_winsize(master, cols, rows)
+        else:
+            master.resize(cols, rows)
+    except Exception as exc:  # pragma: no cover - defensive
+        logger.debug("failed to resize pty: %s", exc)
+
+
+def _pty_close(master: Any) -> None:
+    if isinstance(master, int):
+        with contextlib.suppress(OSError):
+            os.close(master)
+    else:
+        master.close()
 
 
 def _detect_shell() -> str:
@@ -204,8 +244,8 @@ class _PtySession:
         sid: str,
         agent_id: str,
         user_id: int,
-        proc: subprocess.Popen[bytes],
-        master_fd: int,
+        proc: Any,
+        master_fd: Any,
         cols: int,
         rows: int,
         persistent: bool,
@@ -245,8 +285,13 @@ _sessions: dict[tuple[str, str], _PtySession] = {}
 _sessions_lock = asyncio.Lock()
 
 
-def _terminate_process_group(proc: subprocess.Popen[bytes]) -> None:
+def _terminate_process_group(proc: Any) -> None:
     """SIGTERM (then SIGKILL) the shell's process group. Blocking — run in executor."""
+    terminate_tree = getattr(proc, "terminate_tree", None)
+    if terminate_tree is not None:  # Windows ConPTY shell (win_pty.WinPty)
+        with contextlib.suppress(Exception):
+            terminate_tree()
+        return
     try:
         if proc.poll() is not None:
             return
@@ -281,6 +326,10 @@ def _spawn_pty_session(
     immediately-exiting shell cannot race the empty subscriber set under
     ``_sessions_lock``.
     """
+    if os.name == "nt":
+        return _spawn_conpty_session(
+            sid, agent_id, user_id, workspace_dir, cols, rows, persistent
+        )
     master_fd, slave_fd = posix_compat.openpty()
     _set_winsize(master_fd, cols, rows)
     posix_compat.set_nonblock(master_fd)
@@ -334,6 +383,53 @@ def _spawn_pty_session(
     return session
 
 
+def _spawn_conpty_session(
+    sid: str,
+    agent_id: str,
+    user_id: int,
+    workspace_dir: str,
+    cols: int,
+    rows: int,
+    persistent: bool,
+) -> _PtySession:
+    """Windows backend: interactive shell on a ConPTY pseudoconsole.
+
+    ``WinPty`` duck-types the parts of ``subprocess.Popen`` + master fd the
+    session pump needs (``poll`` / ``read_available`` / ``write`` / ``resize``).
+    """
+    shell = _detect_shell()
+    if "powershell" in shell.lower():
+        cmd = [shell, "-NoLogo"]
+    else:
+        cmd = [shell]  # cmd.exe is interactive by default on a console
+    env = _shell_env(shell=shell)
+
+    cwd = workspace_dir
+    if not os.path.isdir(cwd):
+        # Fall back rather than fail the whole WebSocket — mkdir races or a
+        # deleted workspace should still yield a usable shell.
+        cwd = os.path.expanduser("~") or os.getcwd()
+        logger.warning(
+            "terminal cwd missing, falling back: agent=%s wanted=%s using=%s",
+            agent_id,
+            workspace_dir,
+            cwd,
+        )
+
+    pty_io = win_pty.WinPty(cmd, cwd=cwd, env=env, cols=cols, rows=rows)
+    session = _PtySession(sid, agent_id, user_id, pty_io, pty_io, cols, rows, persistent)
+    logger.info(
+        "terminal opened (conpty): agent=%s sid=%s pid=%s shell=%s cwd=%s persistent=%s",
+        agent_id,
+        sid,
+        pty_io.pid,
+        shell,
+        cwd,
+        persistent,
+    )
+    return session
+
+
 def _start_session_pump(session: _PtySession) -> None:
     """Begin PTY fan-out after the first subscriber is attached."""
     if session.pump_task is None and not session.closed:
@@ -347,7 +443,7 @@ async def _pump_pty(session: _PtySession) -> None:
     being captured even while no client is attached.
     """
     while True:
-        data = _read_nonblock(session.master_fd)
+        data = _pty_read(session.master_fd)
         if data is None:
             # Would-block. If the shell has exited, stop draining.
             if session.proc.poll() is not None:
@@ -400,8 +496,7 @@ async def _destroy_session(session: _PtySession, *, cancel_pump: bool) -> None:
         with contextlib.suppress(asyncio.CancelledError, Exception):
             await session.pump_task
 
-    with contextlib.suppress(OSError):
-        os.close(session.master_fd)
+    _pty_close(session.master_fd)
 
     if session.zdotdir:
         shutil.rmtree(session.zdotdir, ignore_errors=True)
@@ -658,7 +753,7 @@ async def terminal_ws(
         # Apply this client's current window size to the (shared) PTY.
         session.cols, session.rows = cols, rows
         if not session.closed:
-            _set_winsize(session.master_fd, cols, rows)
+            _pty_resize(session.master_fd, cols, rows)
 
         # Persistent sessions carry session metadata + scrollback replay so
         # the client can resume. Ephemeral sessions only stream live output,
@@ -706,8 +801,8 @@ async def terminal_ws(
                     data = msg.get("data", "")
                     if isinstance(data, str) and not session.closed:
                         try:
-                            os.write(session.master_fd, data.encode("utf-8"))
-                        except OSError:
+                            _pty_write(session.master_fd, data.encode("utf-8"))
+                        except Exception:
                             return
                 elif kind == "close":
                     # Client closed the tab — reap the shell now instead of
@@ -723,7 +818,7 @@ async def terminal_ws(
                         except (TypeError, ValueError):
                             continue
                         session.cols, session.rows = new_cols, new_rows
-                        _set_winsize(session.master_fd, new_cols, new_rows)
+                        _pty_resize(session.master_fd, new_cols, new_rows)
 
         # Race reader vs writer; whichever finishes first triggers shutdown
         # (matches the original proactive-close behaviour when the shell exits).

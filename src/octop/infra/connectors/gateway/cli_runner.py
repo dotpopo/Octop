@@ -11,6 +11,18 @@ from typing import Any
 DEFAULT_TIMEOUT_S = 30.0
 _MAX_ERR_CHARS = 4000
 
+# Host-agent context markers. When any of these leak into a connector CLI child
+# process, lark-cli refuses ``config init`` with "is refused inside hermes
+# context", because it believes another agent already owns the binding.
+_HOST_AGENT_ENV_PREFIXES = ("HERMES_", "OPENCLAW_")
+
+
+def scrub_host_agent_env(env: dict[str, str]) -> dict[str, str]:
+    """Drop host-agent context markers from a connector CLI child environment."""
+    for name in [k for k in env if k.upper().startswith(_HOST_AGENT_ENV_PREFIXES)]:
+        env.pop(name, None)
+    return env
+
 
 def resolve_binary(name: str) -> str:
     path = shutil.which(name)

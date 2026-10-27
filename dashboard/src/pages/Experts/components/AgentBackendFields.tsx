@@ -79,7 +79,13 @@ export default function AgentBackendFields({
     if (!fsDefaults || rootDirMode !== "create") return;
     const current = watchedRootDir;
     if (!current) {
-      form.setFieldValue("root_dir", fsDefaults.default_root_dir);
+      // 用「工作区所在盘」当默认值，而不是 home 所在盘：
+      // agent 的工作区在 {OCTOP_HOME}/agents/<id>，两处不同盘时，
+      // 用 home 盘会让 agent 访问不到自己的工作区，技能包也会被拒。
+      form.setFieldValue(
+        "root_dir",
+        fsDefaults.agent_default_root_dir ?? fsDefaults.default_root_dir,
+      );
     }
   }, [fsDefaults, form, watchedRootDir, rootDirMode]);
 
@@ -202,7 +208,8 @@ export default function AgentBackendFields({
             label={t("experts.backendRootDir")}
             initialValue={
               rootDirMode === "create"
-                ? fsDefaults?.default_root_dir
+                ? (fsDefaults?.agent_default_root_dir ??
+                  fsDefaults?.default_root_dir)
                 : undefined
             }
           >

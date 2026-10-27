@@ -802,6 +802,13 @@ async def install_expert_hub_item(
         raise _map_skillhub_error(exc) from exc
 
     row = result.row
+    api_fields = report.as_api_fields()
+    # 市场侧下载失败（上游 404 等）与 composer 侧的报告合并成一份，
+    # 前端统一按 hub_skill_errors 展示。
+    hub_skill_errors = list(api_fields.pop("hub_skill_errors", []))
+    hub_skill_errors.extend(result.hub_skill_errors)
+    if hub_skill_errors:
+        api_fields["hub_skill_errors"] = hub_skill_errors
     return {
         "id": row.id,
         "agent_id": row.agent_id,
@@ -821,7 +828,7 @@ async def install_expert_hub_item(
             "welcome_enrichment": result.welcome_enrichment,
         },
         "bootstrap_pending": not server.app_runtime.agent_registry.is_bootstrapped(row.agent_id),
-        **report.as_api_fields(),
+        **api_fields,
     }
 
 

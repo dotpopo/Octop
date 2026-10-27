@@ -12,7 +12,7 @@ from octop.infra.knowledge.gate import assert_knowledge_usable
 from octop.infra.knowledge.index import KnowledgeIndex
 from octop.infra.knowledge.ocr import optional_ocr_extractor
 from octop.infra.knowledge.params import get_advanced_settings
-from octop.infra.knowledge.parse import parse_document
+from octop.infra.knowledge.parse import is_media_content_type, parse_document
 
 # Parsing/OCR also consumes memory; only one document should be in flight.
 INDEX_CONCURRENCY = 1
@@ -41,6 +41,12 @@ def process_document(services: Any, kb_id: str, doc_id: str) -> None:
     if document is None or document.kb_id != kb_id or base is None:
         raise LookupError("knowledge document or base not found")
     if document.is_dir:
+        return
+    if is_media_content_type(document.content_type):
+        # Audio/video has no extractable text. Keep the file stored (playable and
+        # downloadable) instead of flipping it to ``failed`` with "no extractable
+        # text", which is what the parser would otherwise raise.
+        repo.update_document(doc_id, status="ready", error_message="", chunk_count=0)
         return
     repo.update_document(doc_id, status="processing", error_message="")
     try:

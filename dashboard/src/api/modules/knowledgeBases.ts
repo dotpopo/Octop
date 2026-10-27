@@ -255,6 +255,25 @@ export const knowledgeBasesApi = {
       text: string;
     }>(`/knowledge-bases/${id}/documents/${documentId}/content`),
 
+  /** Persisted localStorage snapshot of an HTML preview (annotations, …). */
+  getHtmlState: (id: string, documentId: string) =>
+    request<{ state: Record<string, string> }>(
+      `/knowledge-bases/${id}/documents/${documentId}/html-state`,
+    ),
+
+  saveHtmlState: (
+    id: string,
+    documentId: string,
+    state: Record<string, string>,
+  ) =>
+    request<{ ok: boolean; bytes: number }>(
+      `/knowledge-bases/${id}/documents/${documentId}/html-state`,
+      {
+        method: "PUT",
+        body: JSON.stringify({ state }),
+      },
+    ),
+
   updateTextDocument: (id: string, documentId: string, content: string) =>
     request<KnowledgeDocument>(
       `/knowledge-bases/${id}/documents/${documentId}/content`,

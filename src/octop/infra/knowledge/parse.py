@@ -28,6 +28,15 @@ _DOCX_FALLBACK_TAG = "{http://schemas.openxmlformats.org/markup-compatibility/20
 _DOCX_HTML_TYPES = {"application/xhtml+xml", "text/html"}
 _DOCX_MAIN_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
+# Audio / video are stored for playback and download only: there is no text
+# extractor for them, so indexing is skipped instead of marking them failed.
+_MEDIA_CONTENT_PREFIXES = ("audio/", "video/")
+
+
+def is_media_content_type(content_type: str | None) -> bool:
+    """Whether this content type is audio/video (no searchable text)."""
+    return (content_type or "").strip().lower().startswith(_MEDIA_CONTENT_PREFIXES)
+
 
 def parse_document(path: Path, *, ocr: OcrExtractor | None = None) -> str:
     """Extract searchable text from a supported local document."""

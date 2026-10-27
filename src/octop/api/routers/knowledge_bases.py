@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 from contextlib import suppress
 from dataclasses import asdict
@@ -729,7 +730,11 @@ async def upload_document(
     request: Request,
     upload: UploadFile = File(
         ...,
-        description="A supported text, PDF, DOC/WPS, DOCX, or PPTX document.",
+        description=(
+            "A supported document: text/markdown/HTML/JSON/YAML, CSV/TSV, PDF, "
+            "DOC/WPS/DOCX, PPTX, XLS/XLSX/XLSM, image (needs OCR), or audio/video "
+            "(stored and played back, never text-indexed)."
+        ),
     ),
     path: str | None = Form(
         default=None,
@@ -834,6 +839,70 @@ async def get_text_document(
         raise _map_knowledge_error(
             exc, locale=resolve_request_locale(request), server=server
         ) from exc
+
+
+# HTML preview state (annotations, checked boxes, …).
+#
+# The previewed HTML runs in a sandboxed iframe with an opaque origin, so its
+# own ``localStorage`` throws and every annotation is lost on reload. The
+# dashboard injects a small shim that mirrors ``localStorage`` into the parent
+# page, which persists the snapshot here — keyed per document, so annotations
+# survive reloads and are shared with everyone who opens the same document.
+_HTML_STATE_PREFIX = "kb.htmlstate."
+_HTML_STATE_MAX_BYTES = 512 * 1024
+
+
+class HtmlPreviewStateBody(BaseModel):
+    state: dict[str, Any] = Field(
+        default_factory=dict,
+        description="Flat string key/value snapshot of the preview's localStorage",
+    )
+
+
+@router.get(
+    "/{kb_id}/documents/{doc_id}/html-state",
+    summary="Read saved HTML preview state (annotations)",
+)
+async def get_html_preview_state(
+    kb_id: str,
+    doc_id: str,
+    request: Request,
+    server: OctopServer = Depends(get_server),
+    user: User = Depends(require_permission("knowledge_bases")),
+) -> dict[str, Any]:
+    _require_usable(server, request)
+    raw = server.services.settings_repo.get(f"{_HTML_STATE_PREFIX}{kb_id}.{doc_id}")
+    if not raw:
+        return {"state": {}}
+    try:
+        state = json.loads(raw)
+    except (TypeError, ValueError):
+        return {"state": {}}
+    return {"state": state if isinstance(state, dict) else {}}
+
+
+@router.put(
+    "/{kb_id}/documents/{doc_id}/html-state",
+    summary="Persist HTML preview state (annotations)",
+)
+async def put_html_preview_state(
+    kb_id: str,
+    doc_id: str,
+    body: HtmlPreviewStateBody,
+    request: Request,
+    server: OctopServer = Depends(get_server),
+    user: User = Depends(require_permission("knowledge_bases")),
+) -> dict[str, Any]:
+    _require_usable(server, request)
+    payload = json.dumps(body.state, ensure_ascii=False)
+    encoded_size = len(payload.encode("utf-8"))
+    if encoded_size > _HTML_STATE_MAX_BYTES:
+        raise OctopError(
+            ErrorCode.KNOWLEDGE_DOC_TOO_LARGE,
+            f"html preview state exceeds {_HTML_STATE_MAX_BYTES} bytes",
+        )
+    server.services.settings_repo.set(f"{_HTML_STATE_PREFIX}{kb_id}.{doc_id}", payload)
+    return {"ok": True, "bytes": encoded_size}
 
 
 @router.put(

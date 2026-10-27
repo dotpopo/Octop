@@ -93,6 +93,7 @@ const TerminalTab = memo(function TerminalTab({
   isActive,
   isPageVisible,
   connState,
+  errorMessage,
   onConnStateChange,
   sendInput,
   sendResize,
@@ -109,7 +110,13 @@ const TerminalTab = memo(function TerminalTab({
   isPageVisible: boolean;
   /** Current connection state — drives the reconnect overlay. */
   connState: TerminalConnState;
-  onConnStateChange: (id: string, state: TerminalConnState) => void;
+  /** Last server-side error message, shown in the reconnect overlay. */
+  errorMessage?: string | null;
+  onConnStateChange: (
+    id: string,
+    state: TerminalConnState,
+    errorMessage?: string | null,
+  ) => void;
   sendInput: (id: string, data: string) => void;
   sendResize: (id: string, cols: number, rows: number) => void;
   connect: (id: string, agentId: string, cbs: TerminalCallbacks) => void;
@@ -165,8 +172,8 @@ const TerminalTab = memo(function TerminalTab({
         term?.reset();
         term?.write(data);
       },
-      onStateChange: (state) => {
-        onConnStateChange(sessionId, state);
+      onStateChange: (state, errorMessage) => {
+        onConnStateChange(sessionId, state, errorMessage);
       },
       onExit: (code) => {
         termRefStable.current.current?.write(
@@ -221,6 +228,18 @@ const TerminalTab = memo(function TerminalTab({
             <span className={styles.reconnectTitle}>
               {t("terminal.connectionLost")}
             </span>
+            {errorMessage ? (
+              <span
+                style={{
+                  fontSize: 12,
+                  opacity: 0.75,
+                  wordBreak: "break-word",
+                  maxWidth: 320,
+                }}
+              >
+                {errorMessage}
+              </span>
+            ) : null}
             <Button
               size="small"
               type="primary"
@@ -290,6 +309,9 @@ export default function TerminalPage({
   const [connStates, setConnStates] = useState<
     Record<string, TerminalConnState>
   >({});
+  const [connErrors, setConnErrors] = useState<Record<string, string | null>>(
+    {},
+  );
 
   const outputBufferRef = useRef(createTerminalOutputBuffer());
 
@@ -404,8 +426,9 @@ export default function TerminalPage({
   );
 
   const handleConnStateChange = useCallback(
-    (id: string, state: TerminalConnState) => {
+    (id: string, state: TerminalConnState, errorMessage?: string | null) => {
       setConnStates((prev) => ({ ...prev, [id]: state }));
+      setConnErrors((prev) => ({ ...prev, [id]: errorMessage ?? null }));
     },
     [],
   );
@@ -621,6 +644,7 @@ export default function TerminalPage({
                       isActive={activeId === id}
                       isPageVisible={isVisible}
                       connState={connStates[id] ?? "connecting"}
+                      errorMessage={connErrors[id] ?? null}
                       onConnStateChange={handleConnStateChange}
                       sendInput={sendInput}
                       sendResize={sendResize}

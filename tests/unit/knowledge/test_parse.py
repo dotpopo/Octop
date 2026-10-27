@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from octop.infra.knowledge.parse import parse_document
+from octop.infra.knowledge.parse import is_media_content_type, parse_document
 
 _DOCX_NAMESPACES = (
     'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
@@ -234,6 +234,16 @@ def test_parse_rejects_unsupported_extension(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="unsupported"):
         parse_document(path)
+
+
+def test_media_content_types_are_recognised() -> None:
+    """Audio/video skip indexing; documents must not be misclassified."""
+    assert is_media_content_type("audio/mpeg")
+    assert is_media_content_type("video/mp4")
+    assert is_media_content_type("VIDEO/QuickTime")
+    assert not is_media_content_type("text/markdown")
+    assert not is_media_content_type("application/pdf")
+    assert not is_media_content_type(None)
 
 
 def test_parse_wps_routes_to_anydoc(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

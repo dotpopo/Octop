@@ -21,11 +21,24 @@ def test_terminal_supported_on_posix() -> None:
     assert reason == ""
 
 
-def test_terminal_unsupported_on_windows() -> None:
-    with patch("octop.api.routers.terminal.os.name", "nt"):
+def test_terminal_unsupported_on_windows_without_conpty() -> None:
+    with (
+        patch("octop.api.routers.terminal.os.name", "nt"),
+        patch("octop.infra.utils.win_pty.available", return_value=False),
+    ):
         supported, reason = terminal_supported()
     assert supported is False
     assert "Windows" in reason
+
+
+def test_terminal_supported_on_windows_with_conpty() -> None:
+    with (
+        patch("octop.api.routers.terminal.os.name", "nt"),
+        patch("octop.infra.utils.win_pty.available", return_value=True),
+    ):
+        supported, reason = terminal_supported()
+    assert supported is True
+    assert reason == ""
 
 
 def test_zsh_web_zdotdir_sources_user_rc_and_clears_prompt_markers() -> None:

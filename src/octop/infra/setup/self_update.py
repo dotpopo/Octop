@@ -141,6 +141,18 @@ def find_uv_executable() -> str:
 
 
 def get_local_version() -> str:
+    # 已导入的模块才是真相。green portable 升级往往是原地覆盖 .py，
+    # dist-info 元数据不会跟着更新，读它会得到上一个版本号
+    # （界面于是显示旧版本、并误报"有新版本可用"）。
+    # 下面这行和 green_packages_dir() 分支的口径保持一致。
+    try:
+        import octop
+
+        imported = str(getattr(octop, "__version__", "") or "").strip()
+        if imported:
+            return imported
+    except Exception:
+        pass
     try:
         from importlib.metadata import version
 

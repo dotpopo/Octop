@@ -3,6 +3,7 @@
  */
 
 import {
+  fileUrlToPath,
   isHostAbsolutePath,
   stripVirtualWorkspaceRoot,
   toWorkspaceApiPath,
@@ -98,12 +99,9 @@ export function toMediaPreviewSource(
 
   let posix = trimmed.replace(/\\/g, "/");
   if (posix.toLowerCase().startsWith("file://")) {
-    let host = posix.slice("file://".length);
-    if (host.startsWith("//")) host = host.slice(1);
-    if (!host.startsWith("/") && !/^[A-Za-z]:/.test(host)) {
-      host = `/${host}`;
-    }
-    posix = host;
+    // 用共享的 fileUrlToPath：file://d/shared/x 这种漏了冒号的形式
+    // 也要还原成 d:/shared/x，否则盘符丢了变成 /d/shared/x，找不到文件。
+    posix = fileUrlToPath(posix);
   }
 
   if (/^[A-Za-z]:[^/]/.test(posix)) {

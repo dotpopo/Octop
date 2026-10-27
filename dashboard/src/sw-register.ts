@@ -101,11 +101,13 @@ export async function registerProductionSW(): Promise<void> {
     });
   });
 
+  // 轮询新版本。间隔不能太长：多设备访问时（本机 + 远程浏览器），开着的标签页
+  // 只能靠这个发现新部署，60 分钟足以让远程那台跑一整小时的旧包。
   setInterval(
     () => {
       void registration.update();
     },
-    60 * 60 * 1000,
+    10 * 60 * 1000,
   );
 
   // Mobile Chrome often keeps a waiting worker forever unless something

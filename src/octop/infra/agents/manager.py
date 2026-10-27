@@ -1102,7 +1102,10 @@ class AgentManager:
             await asyncio.to_thread(
                 remove_agent_host_dirs, cfg, paths=self._paths, agent_id=agent_id
             )
-        except OSError:
+        except (OSError, SystemExit):
+            # ``SystemExit`` shows up when the host patches ``shutil.rmtree`` with a
+            # bulk-delete guard; the DB row is already being removed, so never let a
+            # failed workspace cleanup abort the request (or the process).
             logger.exception("rmtree failed for %s; agent removed from DB anyway", workspace_dir)
         self._repos.agent_repo.delete(agent_id)
         if self._proactive_scheduler is not None:
@@ -2711,8 +2714,27 @@ class AgentManager:
         if workspace_dir is None:
             return False
         try:
-            return Path(root_dir).resolve() == Path(workspace_dir).resolve()
+            root = Path(root_dir).resolve()
+            target = Path(workspace_dir).resolve()
         except OSError:
+            return False
+        if root == target:
+            return True
+        # Windows 上「主机根」的等价比字面量 '/' 是盘符根（C:/、D:/…）。
+        # 界面上的根目录选择器给出的就是盘符根，只认 '/' 会让技能包在
+        # Windows 上永远装不上。只要专家工作区在这个根之下，
+        # 绝对路径的 skills_dir 就挂得进来。
+        # 反过来必须拒绝：根在 C:、工作区在 D: 时，agent 连自己的工作区
+        # 都访问不到，挂技能包只会得到一个坏配置。
+        from octop.infra.agents.workspace.dir import (  # noqa: PLC0415
+            is_windows_drive_root,
+        )
+
+        if not is_windows_drive_root(root_dir):
+            return False
+        try:
+            return target.is_relative_to(root)
+        except (OSError, ValueError):
             return False
 
     @staticmethod

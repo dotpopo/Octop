@@ -7,7 +7,11 @@ from contextlib import suppress
 from pathlib import Path
 
 from octop.infra.connectors.gateway.cli_fingerprint import credential_fingerprint
-from octop.infra.connectors.gateway.cli_runner import resolve_binary, run_cli
+from octop.infra.connectors.gateway.cli_runner import (
+    resolve_binary,
+    run_cli,
+    scrub_host_agent_env,
+)
 
 _FINGERPRINT_NAME = ".octop_feishu_fingerprint"
 _BRAND = "feishu"
@@ -30,6 +34,7 @@ def prepare_feishu_cli_env(
     # External env credentials break bot token resolution — only use CONFIG_DIR.
     env.pop("LARKSUITE_CLI_APP_ID", None)
     env.pop("LARKSUITE_CLI_APP_SECRET", None)
+    scrub_host_agent_env(env)
     env["LARKSUITE_CLI_CONFIG_DIR"] = str(config_dir)
     ensure_feishu_cli_config(
         config_dir,

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Literal
 
 from octop.infra.agents.experts.avatar import materialize_remote_icon_url
@@ -76,6 +76,7 @@ class SkillHubMarketAgentCreateResult:
     color: str | None
     slug: str
     welcome_enrichment: WelcomeEnrichment
+    hub_skill_errors: list[str] = field(default_factory=list)
 
 
 def _resolve_generator_model_ref(server: Any, requested_model: str | None) -> str | None:
@@ -258,7 +259,7 @@ async def create_agent_from_skillhub_skillset(
         )
     assert server.app_runtime is not None
 
-    item = await asyncio.to_thread(
+    item, hub_skill_errors = await asyncio.to_thread(
         install_skillset_template,
         slug=slug,
         cache_root=server.paths.expert_market_dir,
@@ -403,4 +404,5 @@ async def create_agent_from_skillhub_skillset(
         color=options.color or expert.summary.color,
         slug=item.slug,
         welcome_enrichment=welcome_enrichment,
+        hub_skill_errors=list(hub_skill_errors),
     )

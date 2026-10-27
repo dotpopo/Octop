@@ -217,7 +217,7 @@ export default function TextDocumentEditorModal({
               <span className={styles.textEditorToolbarLabel}>
                 {t("knowledgeBases.fileContent")}
               </span>
-              {format === "md" ? (
+              {format !== "txt" ? (
                 <Segmented
                   size="small"
                   value={mdView}
@@ -241,7 +241,7 @@ export default function TextDocumentEditorModal({
             <div className={styles.textEditorStage}>
               <div
                 className={styles.textEditorPane}
-                hidden={format === "md" && mdView === "preview"}
+                hidden={format !== "txt" && mdView === "preview"}
               >
                 <Form.Item name="content" noStyle>
                   <Input.TextArea
@@ -250,7 +250,7 @@ export default function TextDocumentEditorModal({
                   />
                 </Form.Item>
               </div>
-              {format === "md" && mdView === "preview" ? (
+              {format !== "txt" && mdView === "preview" ? (
                 <div className={styles.mdPreviewPane}>
                   {content.trim() ? (
                     <Markdown content={content} />

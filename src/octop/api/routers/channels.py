@@ -22,7 +22,12 @@ from pydantic import AfterValidator, BaseModel, ValidationError
 from octop.api.common.agent import require_agent_owner_row
 from octop.api.deps import current_user, get_server, require_permission
 from octop.infra.errors import ErrorCode, OctopError
-from octop.infra.gateway.bot_creators.feishu_runner import extract_feishu_credentials
+from octop.infra.gateway.bot_creators.feishu_runner import (
+    credentials_from_state,
+    extract_feishu_credentials,
+    load_bot_creator_state,
+    remove_bot_creator_state,
+)
 from octop.infra.gateway.channels import dingtalk_registration, qr_bind
 from octop.infra.gateway.gateway import ChannelKind
 from octop.infra.utils.locale import DEFAULT_LOCALE, resolve_request_locale
@@ -811,8 +816,31 @@ def _get_feishu_state(agent_id: str) -> dict[str, Any]:
             "proc": None,
             "lines": [],
             "lock": asyncio.Lock(),
+            "platform": "feishu",
+            "started_at": 0.0,
+            "credentials": None,
         }
     return _feishu_creator_states[agent_id]
+
+
+def _recover_feishu_credentials(state: dict[str, Any]) -> tuple[str | None, str | None]:
+    """Fall back to the creator's on-disk state file for credentials.
+
+    The subprocess writes the result to disk as soon as it has it. Recovering
+    from there keeps the UI working even when the accumulated stdout events
+    were lost (process restarted, page reloaded, or a stalled best-effort step
+    keeping the process alive after the credentials were produced).
+    """
+    cached = state.get("credentials")
+    if isinstance(cached, dict) and cached.get("app_id") and cached.get("app_secret"):
+        return str(cached["app_id"]), str(cached["app_secret"])
+    saved = load_bot_creator_state(
+        str(state.get("platform") or "feishu"), min_mtime=float(state.get("started_at") or 0.0)
+    )
+    app_id, app_secret = credentials_from_state(saved)
+    if app_id and app_secret:
+        state["credentials"] = {"app_id": app_id, "app_secret": app_secret}
+    return app_id, app_secret
 
 
 @router.post("/agents/{agent_id}/channels/feishu/bot-creator/start")
@@ -830,6 +858,20 @@ async def feishu_bot_creator_start(
     async with state["lock"]:
         proc = state["proc"]
         if proc is not None and proc.poll() is None:
+            # Never discard a finished run silently: log whether credentials had
+            # already been produced before this restart throws them away.
+            _, done_id, done_secret = extract_feishu_credentials(state["lines"])
+            if done_id and done_secret:
+                logger.warning(
+                    "Feishu bot creator for agent %s restarted while a previous run had "
+                    "already produced credentials (app_id=%s); discarding",
+                    agent_id,
+                    done_id,
+                )
+            else:
+                logger.info(
+                    "Feishu bot creator for agent %s restarted before completion", agent_id
+                )
             proc.kill()
             await asyncio.to_thread(proc.wait, 5)
         state["proc"] = None
@@ -845,6 +887,12 @@ async def feishu_bot_creator_start(
         _sanitize_subprocess_arg(avatar_url, "avatar_url")
     if greeting:
         _sanitize_subprocess_arg(greeting, "greeting")
+
+    # Drop any result left over from an earlier run, otherwise a stale state
+    # file would auto-fill credentials that belong to a different app.
+    state["platform"] = target_platform
+    state["credentials"] = None
+    remove_bot_creator_state(target_platform)
 
     script_path = _bot_creator_script("feishu_bot_creator.py")
 
@@ -864,6 +912,7 @@ async def feishu_bot_creator_start(
         )
         async with state["lock"]:
             state["proc"] = proc
+            state["started_at"] = time.time()
         logger.info("Feishu bot creator started for agent %s, pid=%s", agent_id, proc.pid)
         return {"status": "started", "pid": proc.pid}
     except Exception as exc:
@@ -885,6 +934,18 @@ async def feishu_bot_creator_poll(
     async with state["lock"]:
         proc = state["proc"]
         if proc is None:
+            # The run is over but the UI may still be waiting for the result.
+            # Serve credentials recovered from disk instead of forcing a retype.
+            saved_id, saved_secret = _recover_feishu_credentials(state)
+            if saved_id and saved_secret:
+                return {
+                    "status": "finished",
+                    "events": [],
+                    "qr_url": None,
+                    "app_id": saved_id,
+                    "app_secret": saved_secret,
+                    "return_code": 0,
+                }
             return {"status": "not_started", "events": []}
 
         new_lines = await asyncio.to_thread(parse_subprocess_json_lines, proc)
@@ -914,6 +975,19 @@ async def feishu_bot_creator_poll(
             status = "finished" if return_code == 0 else "failed"
 
         qr_url, app_id, app_secret = extract_feishu_credentials(state["lines"])
+        if not (app_id and app_secret):
+            recovered_id, recovered_secret = _recover_feishu_credentials(state)
+            if recovered_id and recovered_secret:
+                app_id, app_secret = recovered_id, recovered_secret
+                logger.info(
+                    "Feishu credentials for agent %s recovered from the creator state file",
+                    agent_id,
+                )
+                # The subprocess may still be alive doing best-effort work
+                # (e.g. sending the greeting) after producing the credentials.
+                # The flow is complete for the UI, so report it as finished.
+                if status == "running":
+                    status = "finished"
 
         return {
             "status": status,
@@ -943,6 +1017,14 @@ async def feishu_bot_creator_stop(
         if proc.poll() is None:
             proc.kill()
             await asyncio.to_thread(proc.wait, 5)
+        # Keep whatever was already produced so the drawer can still auto-fill.
+        _, done_id, done_secret = extract_feishu_credentials(state["lines"])
+        if done_id and done_secret:
+            state["credentials"] = {"app_id": done_id, "app_secret": done_secret}
+        else:
+            saved_id, saved_secret = _recover_feishu_credentials(state)
+            if saved_id and saved_secret:
+                state["credentials"] = {"app_id": saved_id, "app_secret": saved_secret}
         state["proc"] = None
         state["lines"] = []
     return {"status": "stopped"}

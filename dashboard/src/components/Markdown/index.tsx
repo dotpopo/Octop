@@ -20,6 +20,7 @@ import {
 } from "../AuthFileDownloadLink";
 import { isShellLanguage } from "../../utils/shellCodeBlock";
 import { copyText } from "../../utils/copyText";
+import { fileUrlToPath } from "../../utils/workspaceIoPath";
 import { loadMermaid } from "./mermaidLoader";
 import { HighlightedCode } from "./syntaxHighlight";
 import { useMathPlugins } from "./mathPlugins";
@@ -137,11 +138,13 @@ function resolveImageSrc(src: string): string {
 
   let filePath = src;
   // Decode file:// URI → absolute path
-  if (src.startsWith("file://")) {
+  if (src.toLowerCase().startsWith("file://")) {
+    // 不用 new URL(src).pathname：它会把 Windows 盘符丢掉
+    // （file://d/shared/x 的 netloc 是 d，pathname 只剩 /shared/x）。
     try {
-      filePath = decodeURIComponent(new URL(src).pathname);
+      filePath = decodeURIComponent(fileUrlToPath(src));
     } catch {
-      filePath = src.replace(/^file:\/\//, "");
+      filePath = fileUrlToPath(src);
     }
   }
 

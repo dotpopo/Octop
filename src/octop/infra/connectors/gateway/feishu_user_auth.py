@@ -78,11 +78,19 @@ def complete_user_device_login(
     if not code:
         raise ValueError("device_code is required")
     binary, env = _prepare(config_dir, app_id=app_id, app_secret=app_secret, default_as="bot")
-    run_cli(
-        [binary, "auth", "login", "--device-code", code, "--json"],
-        env=env,
-        timeout_s=120.0,
-    )
+    # lark-cli redeems the device code successfully and *then* re-checks the same
+    # (single-use) code, which returns 400 and makes the CLI exit non-zero even
+    # though the token was stored. Do not trust the exit code: record the error
+    # and decide from the real identity status below.
+    login_error: Exception | None = None
+    try:
+        run_cli(
+            [binary, "auth", "login", "--device-code", code, "--json"],
+            env=env,
+            timeout_s=120.0,
+        )
+    except ValueError as exc:
+        login_error = exc
     run_cli([binary, "config", "default-as", "user"], env=env, timeout_s=30.0)
     status = read_auth_status(binary=binary, env=env)
     user = (
@@ -93,6 +101,8 @@ def complete_user_device_login(
     user_available = isinstance(user, dict) and bool(user.get("available"))
     identity = str(status.get("identity") or status.get("defaultAs") or "").strip()
     if not user_available:
+        if login_error is not None:
+            raise login_error
         raise ValueError("用户授权未完成或 token 无效。请重新点击「登录授权」并打开链接完成授权。")
     missing_search = not _auth_has_scope(binary=binary, env=env, scope="search:docs:read")
     return {

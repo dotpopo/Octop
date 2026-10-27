@@ -61,6 +61,17 @@ def _is_host_root_sentinel(root: str | Path | None) -> bool:
     return bool(_WINDOWS_DRIVE_ROOT_RE.match(text))
 
 
+def is_windows_drive_root(root: str | Path | None) -> bool:
+    """True when *root* is a Windows drive root such as ``C:/`` or ``D:\\``.
+
+    Windows 上「主机根」的等价比字面量 ``/`` 就是盘符根。需要判断
+    「这个 root 是否覆盖整个盘」的调用方应当用它，而不是拿 ``/`` 硬比较。
+    """
+    if root is None:
+        return False
+    return bool(_WINDOWS_DRIVE_ROOT_RE.match(str(root).strip()))
+
+
 def _is_windows_style_host_path(raw: str) -> bool:
     return bool(_WINDOWS_HOST_PATH_RE.match(raw.strip()))
 
@@ -186,7 +197,11 @@ def remove_agent_host_dirs(
             continue
         try:
             shutil.rmtree(directory)
-        except OSError:
+        except (OSError, SystemExit):
+            # Some sandboxes patch ``shutil.rmtree`` and ``raise SystemExit`` when a
+            # bulk delete exceeds their guard. Cleanup is best-effort: it must never
+            # take the whole server down (SystemExit is a BaseException, so a plain
+            # ``except OSError`` misses it and kills the process).
             log.exception("failed to remove agent directory %s", directory)
 
 

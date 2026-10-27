@@ -4,7 +4,9 @@ import {
   canDownloadKnowledgeOriginal,
   canPreviewKnowledgeDocument,
   canRichPreviewKnowledgeDocument,
+  isKnowledgeMediaDocument,
   isRichPreviewFilename,
+  mediaKindForDocument,
 } from "./knowledgeDocPreview";
 
 describe("canPreviewKnowledgeDocument", () => {
@@ -27,6 +29,35 @@ describe("canPreviewKnowledgeDocument", () => {
     expect(canPreviewKnowledgeDocument({ filename: "archive.zip" })).toBe(
       false,
     );
+  });
+
+  it("allows audio and video playback", () => {
+    expect(canPreviewKnowledgeDocument({ filename: "clip.mp4" })).toBe(true);
+    expect(canPreviewKnowledgeDocument({ filename: "talk.mp3" })).toBe(true);
+    expect(
+      canPreviewKnowledgeDocument({ content_type: "video/webm", filename: "x" }),
+    ).toBe(true);
+  });
+});
+
+describe("mediaKindForDocument", () => {
+  it("detects audio and video by content type or extension", () => {
+    expect(mediaKindForDocument({ content_type: "video/mp4" })).toBe("video");
+    expect(mediaKindForDocument({ content_type: "audio/mpeg" })).toBe("audio");
+    expect(mediaKindForDocument({ filename: "a.MOV" })).toBe("video");
+    expect(mediaKindForDocument({ filename: "a.m4a" })).toBe("audio");
+    expect(mediaKindForDocument({ filename: "a.flac" })).toBe("audio");
+  });
+
+  it("leaves documents and folders alone", () => {
+    expect(mediaKindForDocument({ filename: "a.pdf" })).toBeNull();
+    expect(mediaKindForDocument({ filename: "a.md" })).toBeNull();
+    expect(mediaKindForDocument({ is_dir: true, filename: "mp4" })).toBeNull();
+  });
+
+  it("reports media documents for the preview gate", () => {
+    expect(isKnowledgeMediaDocument({ filename: "a.mp4" })).toBe(true);
+    expect(isKnowledgeMediaDocument({ filename: "a.txt" })).toBe(false);
   });
 });
 

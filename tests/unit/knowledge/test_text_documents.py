@@ -134,6 +134,34 @@ def test_upload_spreadsheet_documents(
     assert xlsm.content_type == "application/vnd.ms-excel.sheet.macroEnabled.12"
 
 
+def test_upload_audio_and_video_documents(
+    services: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Media is stored for playback; the extension decides the content type."""
+    monkeypatch.setattr(
+        "octop.infra.knowledge.service.assert_knowledge_usable",
+        lambda *_a, **_k: None,
+    )
+    svc = KnowledgeService(services)
+    base = svc.create_base(owner_user_id=services.owner_id, name="Media")
+    audio = svc.upload_document(
+        base.id,
+        actor_user_id=services.owner_id,
+        filename="talk.mp3",
+        content_type="application/octet-stream",
+        content=b"fake-mp3",
+    )
+    video = svc.upload_document(
+        base.id,
+        actor_user_id=services.owner_id,
+        filename="clip.MP4",
+        content_type="",
+        content=b"fake-mp4",
+    )
+    assert audio.content_type == "audio/mpeg"
+    assert video.content_type == "video/mp4"
+
+
 def test_image_upload_requires_ocr(
     services: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
 ) -> None:

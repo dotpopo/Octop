@@ -359,8 +359,15 @@ def fetch_skillset(slug: str) -> SkillHubSkillset:
     return item
 
 
-def install_skillset_template(*, slug: str, cache_root: Path) -> SkillHubSkillset:
-    """Download a SkillHub skillset and cache it as an ExpertCatalog directory."""
+def install_skillset_template(
+    *, slug: str, cache_root: Path
+) -> tuple[SkillHubSkillset, list[str]]:
+    """Download a SkillHub skillset and cache it as an ExpertCatalog directory.
+
+    Returns the cached skillset plus the list of skills that could not be
+    downloaded (upstream 404 / package error). Those are reported to the
+    caller as warnings instead of failing the whole install.
+    """
     safe_slug = validate_skillset_slug(slug)
     with _install_lock_for(safe_slug):
         return _install_skillset_template_locked(slug=safe_slug, cache_root=cache_root)
@@ -385,7 +392,9 @@ def skill_slugs_for_skillset(item: SkillHubSkillset) -> list[str]:
     return skill_slugs
 
 
-def _install_skillset_template_locked(*, slug: str, cache_root: Path) -> SkillHubSkillset:
+def _install_skillset_template_locked(
+    *, slug: str, cache_root: Path
+) -> tuple[SkillHubSkillset, list[str]]:
     item = fetch_skillset(slug)
     package = _download_skillset_package(item.slug)
     try:
@@ -410,6 +419,7 @@ def _install_skillset_template_locked(*, slug: str, cache_root: Path) -> SkillHu
 
     cache_root.mkdir(parents=True, exist_ok=True)
     staging = cache_root / f".tmp-{item.expert_id}-{os.getpid()}-{time.time_ns()}"
+    skill_errors: list[str] = []
     try:
         _write_expert_template(
             expert_dir=staging,
@@ -418,15 +428,24 @@ def _install_skillset_template_locked(*, slug: str, cache_root: Path) -> SkillHu
             skillset_prompt=prompt,
         )
         for skill_slug in skill_slugs:
-            _download_skill_into_template(
-                skill_slug=skill_slug,
-                expert_dir=staging,
-            )
+            try:
+                _download_skill_into_template(
+                    skill_slug=skill_slug,
+                    expert_dir=staging,
+                )
+            except SkillHubMarketError as exc:
+                # 某个技能包在市场上没发布（上游 404）不该让整个专家装不上。
+                # 记下来随创建结果返回，其余技能照常挂载。
+                skill_errors.append(f"{skill_slug}: {exc}")
+                shutil.rmtree(
+                    staging / "skills" / skill_slug,
+                    ignore_errors=True,
+                )
         _replace_dir(staging, cache_root / item.expert_id)
     finally:
         if staging.exists():
             shutil.rmtree(staging, ignore_errors=True)
-    return item
+    return item, skill_errors
 
 
 def _replace_dir(src: Path, dest: Path) -> None:

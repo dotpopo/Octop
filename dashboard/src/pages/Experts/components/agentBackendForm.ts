@@ -22,6 +22,12 @@ export interface BackendOption {
 
 export interface FilesystemDefaults {
   default_root_dir: string;
+  /**
+   * Default `root_dir` for newly created agents: the drive that holds their
+   * workspace (`{OCTOP_HOME}/agents/<id>`). Falls back to `default_root_dir`
+   * on older servers.
+   */
+  agent_default_root_dir?: string;
   tree_root: string;
   /**
    * Roots the picker may browse. Windows hosts list every ready drive, so the

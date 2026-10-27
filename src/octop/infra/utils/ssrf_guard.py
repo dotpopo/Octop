@@ -58,8 +58,22 @@ def _parse_https_host(url: str) -> tuple[str, int | None]:
     return host.lower().rstrip("."), parsed.port
 
 
+# Clash / mihomo 在 TUN + fake-ip 模式下给**所有**域名分配的地址段
+# （RFC 2544 基准测试段，客户端默认 fake-ip-range 就是 198.18.0.1/16）。
+# 它不代表真实目标：真正的连接由 TUN 层按域名映射回真实主机。
+# 如果不放行，SSRF 守卫会把本机每一个出网请求都误判成「访问内网」而全部拦下。
+_FAKE_IP_NETWORKS = (ipaddress.ip_network("198.18.0.0/15"),)
+
+
+def _is_fake_ip(addr: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    return any(addr in net for net in _FAKE_IP_NETWORKS)
+
+
 def _check_ip_not_private(ip_str: str) -> None:
     addr = ipaddress.ip_address(ip_str)
+    # fake-IP 不算内网：它只是 TUN 的占位地址，连它不会碰到任何内网服务。
+    if _is_fake_ip(addr):
+        return
     if (
         addr.is_private
         or addr.is_loopback

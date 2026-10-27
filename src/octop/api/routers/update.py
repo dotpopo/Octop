@@ -74,6 +74,40 @@ def _read_stable_only(server: Any | None) -> bool:
     return str(raw).strip().lower() in {"1", "true", "yes", "on"}
 
 
+def _update_check_disabled(server: Any | None) -> bool:
+    """True when "new version available" prompts should be suppressed.
+
+    便携版常是「源码 + 本地补丁」的形态：界面上的升级入口会引导用户覆盖掉
+    这些改动。`config.json` 的 ``disable_update_check``（或环境变量
+    ``OCTOP_DISABLE_UPDATE_CHECK``）可以整体关掉更新提示和 PyPI 探测。
+    """
+    if server is None:
+        return False
+    cfg = getattr(server, "config", None)
+    return bool(getattr(cfg, "disable_update_check", False))
+
+
+def _disabled_status(server: Any | None) -> dict[str, Any]:
+    """Status payload that reports the running version but no upgrade."""
+    return {
+        "current_version": get_local_version(),
+        "latest_version": None,
+        "latest_any": None,
+        "latest_stable": None,
+        "description": None,
+        "has_update": False,
+        "is_editable": False,
+        "service_mode": None,
+        "desktop": False,
+        "error": None,
+        "error_code": None,
+        "source": None,
+        "last_check_time": None,
+        "release_notes": None,
+        "update_check_disabled": True,
+    }
+
+
 def _channel_latest(
     latest_any: str | None,
     latest_stable: str | None,
@@ -193,6 +227,8 @@ async def update_status(
     server: Any = Depends(get_server),
 ) -> dict[str, Any]:
     """Return last check result; re-probe PyPI when the server cache TTL expires."""
+    if _update_check_disabled(server):
+        return _disabled_status(server)
     stable_only = _read_stable_only(server)
     cached = get_cached_status()
     if cached is not None:
@@ -209,6 +245,8 @@ async def check_for_updates(
     _: Any = Depends(require_permission("update")),
     server: Any = Depends(get_server),
 ) -> dict[str, Any]:
+    if _update_check_disabled(server):
+        return _disabled_status(server)
     stable_only = _read_stable_only(server)
     pypi_info = await asyncio.to_thread(fetch_pypi_info)
     if pypi_info is None:

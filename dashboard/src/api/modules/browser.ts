@@ -96,6 +96,19 @@ function streamBrowserSse(
 
 // Browser API
 export const browserApi = {
+  // -- Default home URL (server-persisted, shared by every workspace panel) --
+
+  /** Read the default home URL used when a workspace browser panel opens. */
+  getDefaultUrl: () =>
+    request<{ url: string; default: string }>("/browser/default-url"),
+
+  /** Persist a new default home URL. Empty string resets to the built-in one. */
+  setDefaultUrl: (url: string) =>
+    request<{ url: string; default: string }>("/browser/default-url", {
+      method: "PUT",
+      body: JSON.stringify({ url }),
+    }),
+
   // -- Environment (Setup Wizard) --
 
   /** Check if a usable browser is available on the host. */

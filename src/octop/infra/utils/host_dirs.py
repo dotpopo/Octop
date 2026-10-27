@@ -234,9 +234,14 @@ def list_host_subdirs(
     for child in children:
         if len(entries) >= _MAX_LIST_ENTRIES:
             break
-        if not child.is_dir():
-            continue
         try:
+            # ``Path.is_dir()`` must stay inside this guard: pathlib's
+            # ``_ignore_error()`` whitelist does not cover Windows
+            # ERROR_REPARSE_TAG_INVALID (WinError 4392) raised by compatibility
+            # junctions such as ``C:\Documents and Settings``, so a bare
+            # ``is_dir()`` raises instead of returning False.
+            if not child.is_dir():
+                continue
             resolved = Path(os.path.realpath(str(child)))
             if not resolved.is_dir():
                 continue

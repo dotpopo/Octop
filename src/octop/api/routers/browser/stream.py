@@ -34,6 +34,7 @@ import asyncio
 import contextlib
 import json
 import logging
+import time
 from typing import Any
 
 from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect
@@ -47,27 +48,25 @@ from octop.api.routers.browser.harness import (
     resolve_harness_session,
 )
 from octop.infra.utils.browser_media import user_browser_profile
+from octop.infra.utils.url import normalize_nav_url
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
-_FRAME_INTERVAL_S = 0.25  # ~4 fps
+_FRAME_INTERVAL_S = 0.25  # 轮询降级路径：~4 fps
+_SCREENCAST_QUALITY = 65  # 比轮询时的 80 低一档：体积 ~87KB → ~40KB
+_SCREENCAST_IDLE_WAIT_S = 1.0  # 静止页面上等帧的超时（顺便当心跳）
+_SNAPSHOT_INTERVAL_S = 1.0  # session_update / 标签页同步频率
 
 
 def _normalize_nav_url(raw: str) -> str:
-    """Prefix a host with ``https://`` unless it already has an http(s) scheme.
+    """Thin alias of :func:`octop.infra.utils.url.normalize_nav_url`.
 
-    Matches :func:`octop.infra.utils.url.normalize_nav_url`, including the
-    case-insensitive scheme check: ``HTTPS://host`` must not become
-    ``https://HTTPS://host``.
+    单独留一层是为了让本文件里的调用点不用改；实现只有一份，
+    避免两边行为漂移（例如一边认 file:// 一边不认）。
     """
-    t = raw.strip()
-    if not t:
-        return ""
-    if t.lower().startswith(("http://", "https://")):
-        return t
-    return f"https://{t}"
+    return normalize_nav_url(raw)
 
 
 async def _capture_jpeg(sess: Any) -> str | None:
@@ -134,7 +133,7 @@ async def _send_session_snapshot(
     await send_json({"type": "tabs", "tabs": tabs})
 
 
-async def _stream_loop(
+async def _poll_frames(
     send_json: Any,
     is_connected: Any,
     sess: Any,
@@ -142,9 +141,7 @@ async def _stream_loop(
     *,
     listen_only: bool,
 ) -> None:
-    await send_json({"type": "status", "status": "browser_started"})
-    await send_json({"type": "status", "status": "streaming"})
-
+    """Fallback stream: poll ``Page.captureScreenshot`` (~4 fps)."""
     while is_connected():
         await _send_session_snapshot(send_json, profile, sess=sess)
 
@@ -154,6 +151,180 @@ async def _stream_loop(
                 await send_json({"type": "frame", "data": frame})
 
         await asyncio.sleep(_FRAME_INTERVAL_S)
+
+
+async def _apply_viewport(client: Any, width: int, height: int) -> None:
+    """Pin the page viewport so a freshly opened tab matches the panel size."""
+    if width <= 0 or height <= 0:
+        return
+    with contextlib.suppress(Exception):
+        await client.send(
+            "Emulation.setDeviceMetricsOverride",
+            {
+                "width": width,
+                "height": height,
+                "deviceScaleFactor": 1,
+                "mobile": False,
+            },
+        )
+
+
+async def _stream_loop(
+    send_json: Any,
+    is_connected: Any,
+    sess: Any,
+    profile: str,
+    *,
+    listen_only: bool,
+    width: int = 1280,
+    height: int = 800,
+) -> None:
+    await send_json({"type": "status", "status": "browser_started"})
+    await send_json({"type": "status", "status": "streaming"})
+
+    pump: _ScreencastPump | None = None
+    if not listen_only and sess is not None:
+        client = getattr(getattr(sess, "_internal", None), "client", None)  # noqa: SLF001
+        if client is not None:
+            candidate = _ScreencastPump(client)
+            if await candidate.start(width=width, height=height):
+                pump = candidate
+
+    try:
+        if pump is None:
+            await _poll_frames(
+                send_json, is_connected, sess, profile, listen_only=listen_only
+            )
+            return
+
+        # Chromium 的 screencast 只在画面「变脏」时推帧。复用会话并停在同一个
+        # 静态页面时，一帧都不会来，前端 canvas 会一直是空的。先补一帧兜底。
+        initial = await _capture_jpeg(sess)
+        if initial:
+            await send_json({"type": "frame", "data": initial})
+
+        # screencast 路径：画面变化才推帧，这里只负责转发 + 低频同步标签页信息。
+        last_snapshot = 0.0
+        while is_connected():
+            # 切页签 / 新开页签时 octop-browser 会重连页面级 CDP 客户端
+            # （switch_to_target）。screencast 是绑在具体客户端上的，
+            # 不搬过去画面就停在旧页签的最后一帧。
+            current = getattr(getattr(sess, "_internal", None), "client", None)  # noqa: SLF001
+            if current is not None and current is not pump.client:
+                await _apply_viewport(current, width, height)
+                await pump.stop()
+                replacement = _ScreencastPump(current)
+                if not await replacement.start(width=width, height=height):
+                    logger.info(
+                        "screencast restart failed after tab switch; polling instead"
+                    )
+                    pump = None
+                    break
+                pump = replacement
+                # 新页签可能是静态的（screencast 不会主动推帧），补一帧。
+                switched = await _capture_jpeg(sess)
+                if switched:
+                    await send_json({"type": "frame", "data": switched})
+
+            now = time.monotonic()
+            if now - last_snapshot >= _SNAPSHOT_INTERVAL_S:
+                await _send_session_snapshot(send_json, profile, sess=sess)
+                last_snapshot = now
+
+            frame = await pump.next_frame(_SCREENCAST_IDLE_WAIT_S)
+            if frame:
+                await send_json({"type": "frame", "data": frame})
+
+        if pump is None and is_connected():
+            await _poll_frames(
+                send_json, is_connected, sess, profile, listen_only=listen_only
+            )
+    finally:
+        if pump is not None:
+            await pump.stop()
+
+
+class _ScreencastPump:
+    """CDP ``Page.startScreencast`` → latest-frame handoff.
+
+    轮询 ``Page.captureScreenshot`` 每帧都要 CDP 往返 + 整页 JPEG 编码（实测
+    ~377ms），再加固定 sleep，只能到 1.6fps。``Page.startScreencast`` 由
+    Chromium 在画面变化时主动推帧并等待 ack，静止页面几乎零开销，交互时能到
+    20-30fps。
+
+    帧做「最新覆盖」处理：WS 发得比页面变得慢时丢弃中间帧，而不是排队，
+    这样输入到画面的延迟是有界的。
+    """
+
+    def __init__(self, client: Any) -> None:
+        self._client = client
+        self._latest: str | None = None
+        self._wake = asyncio.Event()
+        self._listener: Any = None
+
+    @property
+    def client(self) -> Any:
+        """The CDP client this pump is bound to (tabs switch → new client)."""
+        return self._client
+
+    async def _on_frame(self, params: dict[str, Any]) -> None:
+        session_id = params.get("sessionId")
+        if session_id is not None:
+            try:
+                await self._client.send(
+                    "Page.screencastFrameAck",
+                    {"sessionId": session_id},
+                )
+            except Exception as exc:  # noqa: BLE001 - ack 失败不该杀掉推流
+                logger.debug("screencast ack failed: %s", exc)
+        data = params.get("data")
+        if data:
+            self._latest = str(data)
+            self._wake.set()
+
+    async def start(self, *, width: int, height: int) -> bool:
+        """Return True when Chromium accepted the screencast request."""
+        with contextlib.suppress(Exception):
+            await self._client.send("Page.enable")
+        self._listener = self._on_frame
+        self._client.on("Page.screencastFrame", self._listener)
+        try:
+            await self._client.send(
+                "Page.startScreencast",
+                {
+                    "format": "jpeg",
+                    "quality": _SCREENCAST_QUALITY,
+                    "maxWidth": max(320, int(width)),
+                    "maxHeight": max(240, int(height)),
+                    "everyNthFrame": 1,
+                },
+            )
+        except Exception as exc:  # noqa: BLE001 - 回落到轮询
+            logger.info("screencast unavailable, falling back to polling: %s", exc)
+            with contextlib.suppress(Exception):
+                self._client.off("Page.screencastFrame", self._listener)
+            self._listener = None
+            return False
+        return True
+
+    async def next_frame(self, timeout: float) -> str | None:
+        """Wait for the next pushed frame; ``None`` on timeout (idle page)."""
+        try:
+            await asyncio.wait_for(self._wake.wait(), timeout=timeout)
+        except asyncio.TimeoutError:
+            return None
+        self._wake.clear()
+        frame = self._latest
+        self._latest = None
+        return frame
+
+    async def stop(self) -> None:
+        if self._listener is not None:
+            with contextlib.suppress(Exception):
+                self._client.off("Page.screencastFrame", self._listener)
+            self._listener = None
+        with contextlib.suppress(Exception):
+            await self._client.send("Page.stopScreencast")
 
 
 async def _listen_state_loop(
@@ -447,6 +618,8 @@ async def run_browser_stream_session(
                     sess,
                     profile,
                     listen_only=False,
+                    width=vw,
+                    height=vh,
                 )
             )
 

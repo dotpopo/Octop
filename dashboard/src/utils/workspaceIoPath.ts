@@ -6,14 +6,46 @@
  * Only canonicalize for dock tab keys / list identity — not for I/O URLs.
  */
 
+/**
+ * Windows 盘符前缀：``/d:/``、``d:``、``/d/``、``d/`` 都算。
+ * 冒号经常被省略（``file://d/shared/x``），所以分开处理。
+ */
+const WINDOWS_DRIVE_PREFIX_RE = /^\/?([A-Za-z])(?::)?\//;
+
+/**
+ * Strip ``file://`` from *raw* and return a host path.
+ *
+ * Windows drive letters survive in every spelling:
+ *   file:///d:/shared/x → d:/shared/x
+ *   file://d:/shared/x  → d:/shared/x
+ *   file://d/shared/x   → d:/shared/x   (冒号被省掉了)
+ *   file:///Users/x     → /Users/x      (POSIX 原样)
+ *
+ * 直接用 ``new URL(src).pathname`` 会把盘符丢掉（``file://d/x`` 的
+ * netloc 是 ``d``，pathname 只剩 ``/x``），Windows 上就找不到文件。
+ */
+export function fileUrlToPath(raw: string): string {
+  const trimmed = raw.trim();
+  // 反斜杠形式（file://D:\shared\x）也要能进：先统一成正斜杠，
+  // 和 normalizeIoPath 对普通路径的处理保持一致。
+  const body = trimmed.slice("file://".length).replace(/\\/g, "/");
+  if (body.startsWith("//")) {
+    return body.slice(1);
+  }
+  const drive = WINDOWS_DRIVE_PREFIX_RE.exec(body);
+  if (drive) {
+    const rest = body.slice(drive[0].length).replace(/^\/+/, "");
+    return rest ? `${drive[1]}:/${rest}` : `${drive[1]}:/`;
+  }
+  return body.startsWith("/") || /^[A-Za-z]:/.test(body) ? body : `/${body}`;
+}
+
 /** Normalize ``file://`` and backslashes; keep abs vs relative shape. */
 export function normalizeIoPath(raw: string): string {
   const trimmed = raw.trim();
   if (!trimmed) return "";
   if (trimmed.toLowerCase().startsWith("file://")) {
-    let abs = trimmed.slice("file://".length);
-    if (abs.startsWith("//")) abs = abs.slice(1);
-    return abs.startsWith("/") || /^[A-Za-z]:/.test(abs) ? abs : `/${abs}`;
+    return fileUrlToPath(trimmed);
   }
   return trimmed.replace(/\\/g, "/");
 }

@@ -62,6 +62,42 @@ export function isNotFoundApiError(error: unknown): boolean {
 }
 
 /**
+ * 把服务端返回的原始文本净化成适合展示的一行提示。
+ *
+ * 反向代理（Cloudflare / nginx）出错时会返回整页 HTML，直接显示出来就是
+ * 一堆 `<!DOCTYPE html>...`，用户完全看不懂。这里统一识别并换成可读文案；
+ * 普通文本则原样保留（过长时截断）。
+ *
+ * 放在这一层是因为错误文本有多条来源：fetch 封装、XMLHttpRequest 上传、
+ * WebSocket 回调等。只有在这里兜底，才能保证「不管从哪条路来」都干净。
+ */
+export function sanitizeServerText(raw: string, status?: number): string {
+  const text = String(raw ?? "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!text) return "";
+  if (/^<(?:!doctype|html|body|head|title)/i.test(text)) {
+    return status !== undefined && status >= 500
+      ? gatewayStatusText(status)
+      : "服务返回了非预期的响应";
+  }
+  return text.length > 200 ? `${text.slice(0, 200)}…` : text;
+}
+
+/** 5xx 的通用文案（拿不到有用正文时用）。 */
+export function gatewayStatusText(status: number): string {
+  return status >= 502 && status <= 504
+    ? "服务暂时不可达，请稍后重试（网关错误）"
+    : "服务端出错了，请稍后重试";
+}
+
+/** 从 `Request failed: 502 ...` / `Upload failed: 502 ...` 里取状态码。 */
+export function statusFromErrorMessage(message: string): number | undefined {
+  const matched = /\b(?:Request|Upload) failed:\s*(\d{3})\b/.exec(message);
+  return matched ? Number(matched[1]) : undefined;
+}
+
+/**
  * Turn a failed API call into user-facing text.
  * When `t` is provided, known `apiErrors.<CODE>` keys take precedence.
  */
@@ -86,24 +122,28 @@ export function apiErrorMessage(
         parsed.message.trim() &&
         parsed.message.trim() !== translated.trim()
       ) {
-        return parsed.message.trim();
+        return sanitizeServerText(parsed.message) || fallback;
       }
       return translated;
     }
   }
-  if (parsed?.message) return parsed.message;
+  if (parsed?.message) return sanitizeServerText(parsed.message) || fallback;
   if (error instanceof Error && error.message.trim()) {
+    const status = statusFromErrorMessage(error.message);
     const dashIdx = error.message.indexOf(" - ");
     if (dashIdx >= 0) {
       const tail = error.message.slice(dashIdx + 3).trim();
-      if (tail) return tail;
+      if (tail) return sanitizeServerText(tail, status) || fallback;
     }
-    return error.message;
+    // 正文拿不到但状态码是 5xx：给通用文案，
+    // 别把 "Upload failed: 502 -" 这种只剩壳子的字符串丢给用户。
+    if (status !== undefined && status >= 500) return gatewayStatusText(status);
+    return sanitizeServerText(error.message, status) || fallback;
   }
   // Plain string errors (e.g. WebSocket onError callbacks that pass a raw
   // backend-supplied message rather than throwing an Error instance).
   if (typeof error === "string" && error.trim()) {
-    return error;
+    return sanitizeServerText(error) || fallback;
   }
   return fallback;
 }

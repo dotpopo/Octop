@@ -473,6 +473,12 @@ def validate_create_credentials(
         }
 
     if entry.auth_kind == "custom_fields":
+        if entry.kind == "octop-kb":
+            out = {"internal_token": new_internal_token()}
+            user_id = str(credentials.get("user_id") or "").strip()
+            if user_id:
+                out["user_id"] = user_id
+            return out
         if entry.kind == "agently-cli":
             # A caller must never select another instance's CLI credential directory.
             return {"internal_token": new_internal_token(), "cli_config_key": new_ulid()}

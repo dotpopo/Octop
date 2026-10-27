@@ -57,11 +57,33 @@ _EXT_TO_CONTENT_TYPE = {
     ".jpg": "image/jpeg",
     ".jpeg": "image/jpeg",
     ".webp": "image/webp",
+    # Audio / video: stored for playback + download. Indexing is skipped
+    # (see ``process_document``) because there is no text to extract.
+    ".mp3": "audio/mpeg",
+    ".wav": "audio/wav",
+    ".m4a": "audio/mp4",
+    ".aac": "audio/aac",
+    ".flac": "audio/flac",
+    ".ogg": "audio/ogg",
+    ".opus": "audio/opus",
+    ".mp4": "video/mp4",
+    ".m4v": "video/mp4",
+    ".mov": "video/quicktime",
+    ".webm": "video/webm",
+    ".mkv": "video/x-matroska",
+    ".avi": "video/x-msvideo",
 }
 _ALLOWED_CONTENT_TYPES = set(_EXT_TO_CONTENT_TYPE.values())
-_TEXT_CONTENT_TYPES = {"text/plain", "text/markdown"}
-_TEXT_FORMAT_TO_EXT = {"md": ".md", "txt": ".txt"}
-_TEXT_FORMAT_TO_CONTENT_TYPE = {"md": "text/markdown", "txt": "text/plain"}
+# Raw UTF-8 read/write types. ``text/html`` is included so the dashboard can
+# render an HTML document in a sandboxed iframe (and edit it as text) instead
+# of falling back to extracted plain text, which drops all styling.
+_TEXT_CONTENT_TYPES = {"text/plain", "text/markdown", "text/html"}
+_TEXT_FORMAT_TO_EXT = {"md": ".md", "txt": ".txt", "html": ".html"}
+_TEXT_FORMAT_TO_CONTENT_TYPE = {
+    "md": "text/markdown",
+    "txt": "text/plain",
+    "html": "text/html",
+}
 
 
 def _resolve_content_type(filename: str, content_type: str) -> str:
@@ -267,7 +289,7 @@ class KnowledgeService:
             raise ValueError("invalid knowledge document filename")
         ext = _TEXT_FORMAT_TO_EXT[fmt]
         stem = Path(cleaned_name).name
-        if Path(stem).suffix.lower() not in {".md", ".txt"}:
+        if Path(stem).suffix.lower() not in {".md", ".txt", ".html"}:
             stem = f"{stem}{ext}"
         elif Path(stem).suffix.lower() != ext:
             stem = f"{Path(stem).stem}{ext}"

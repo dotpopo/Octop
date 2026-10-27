@@ -1,6 +1,7 @@
 import { getApiUrl } from "./config";
 import i18n from "../i18n";
 import { markNavigatingAway } from "../utils/reloadOnStaleChunk";
+import { sanitizeServerText } from "../utils/apiError";
 
 const AUTH_TOKEN_KEY = "auth_token";
 /** sessionStorage handoff for SSO redirects / popups (default = remember). */
@@ -130,6 +131,21 @@ function handleSetupRequired(): void {
   _redirectingToSetup = true;
   // Full reload drops any in-flight React state.
   window.location.replace("/setup");
+}
+
+/**
+ * 把错误响应体压成一句能看的话。
+ *
+ * 网关（Cloudflare / nginx 等）在 502/503/504 时会返回整页 HTML，原样拼进
+ * Error.message 会让界面弹出一大坨源码。这里做两件事：识别 HTML 并换成可读
+ * 文案，以及给过长的正文封顶。
+ *
+ * 注意：`Request failed: <status>` 前缀必须保持原样，`useServiceRestart`
+ * 依赖它来提取状态码。
+ */
+function describeGatewayError(status: number, raw: string): string {
+  const clean = sanitizeServerText(raw, status);
+  return clean ? ` - ${clean}` : "";
 }
 
 /** Wizard endpoints stay reachable while lockdown is active. */
@@ -409,9 +425,7 @@ export async function request<T = unknown>(
     }
     const text = await response.text().catch(() => "");
     throw new Error(
-      `Request failed: ${response.status} ${response.statusText}${
-        text ? ` - ${text}` : ""
-      }`,
+      `Request failed: ${response.status} ${response.statusText}${describeGatewayError(response.status, text)}`,
     );
   }
 
@@ -458,9 +472,7 @@ export async function requestBlob(
   if (!response.ok) {
     const text = await response.text().catch(() => "");
     throw new Error(
-      `Request failed: ${response.status} ${response.statusText}${
-        text ? ` - ${text}` : ""
-      }`,
+      `Request failed: ${response.status} ${response.statusText}${describeGatewayError(response.status, text)}`,
     );
   }
 
@@ -511,9 +523,7 @@ export async function probeAuthResource(
   if (!response.ok) {
     const text = await response.text().catch(() => "");
     throw new Error(
-      `Request failed: ${response.status} ${response.statusText}${
-        text ? ` - ${text}` : ""
-      }`,
+      `Request failed: ${response.status} ${response.statusText}${describeGatewayError(response.status, text)}`,
     );
   }
 
@@ -551,9 +561,7 @@ export async function requestStream(
   if (!response.ok) {
     const text = await response.text().catch(() => "");
     throw new Error(
-      `Request failed: ${response.status} ${response.statusText}${
-        text ? ` - ${text}` : ""
-      }`,
+      `Request failed: ${response.status} ${response.statusText}${describeGatewayError(response.status, text)}`,
     );
   }
 
@@ -658,9 +666,7 @@ export async function requestUpload<T = unknown>(
           // Same shape as request() so parseApiError() can read the error envelope.
           reject(
             new Error(
-              `Upload failed: ${status}${
-                responseText ? ` - ${responseText}` : ""
-              }`,
+              `Upload failed: ${status}${describeGatewayError(status, responseText)}`,
             ),
           );
           return;

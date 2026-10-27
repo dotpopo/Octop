@@ -26,6 +26,8 @@ import json
 import os
 import ssl
 import sys
+import tempfile
+import threading
 import time
 import urllib.request
 import uuid
@@ -63,8 +65,16 @@ _PLATFORM_CONFIGS = {
     },
 }
 
-STATE_DIR = "/tmp"
+# ``/tmp`` is not portable: on Windows it silently resolves to the root of the
+# current drive. Use the platform temp dir and keep the old location readable
+# so state written by an older build can still be recovered.
+STATE_DIR = tempfile.gettempdir()
+LEGACY_STATE_DIR = os.path.abspath(os.path.join(os.sep, "tmp"))
 MIN_LARK_OAPI = (1, 5, 5)
+
+# Best-effort greeting must never delay or swallow the finish event, so every
+# outbound call is bounded by this timeout.
+_GREETING_TIMEOUT_S = 8.0
 
 
 def _pcfg(key: str) -> Any:
@@ -73,6 +83,10 @@ def _pcfg(key: str) -> Any:
 
 def _state_file() -> str:
     return os.path.join(STATE_DIR, f"{_pcfg('state_file_prefix')}-creator-state.json")
+
+
+def _legacy_state_file() -> str:
+    return os.path.join(LEGACY_STATE_DIR, f"{_pcfg('state_file_prefix')}-creator-state.json")
 
 
 def _save_state(data: dict[str, Any]) -> None:
@@ -157,7 +171,9 @@ def _send_greeting(
         headers={"Content-Type": "application/json"},
     )
     try:
-        with urllib.request.urlopen(token_req, context=ctx) as resp:
+        with urllib.request.urlopen(
+            token_req, context=ctx, timeout=_GREETING_TIMEOUT_S
+        ) as resp:
             token_data = json.loads(resp.read())
         token = token_data.get("tenant_access_token")
         if not token:
@@ -182,10 +198,13 @@ def _send_greeting(
         },
     )
     try:
-        with urllib.request.urlopen(send_req, context=ctx) as resp:
+        with urllib.request.urlopen(
+            send_req, context=ctx, timeout=_GREETING_TIMEOUT_S
+        ) as resp:
             resp.read()
+        _log_success("greeting", "Greeting delivered")
     except Exception:
-        pass
+        _log_warn("greeting", "Greeting message was not delivered")
 
 
 def _on_qr_code(info: dict[str, Any]) -> None:
@@ -257,11 +276,6 @@ def register_feishu_app(*, avatar_url: str = "", greeting: str = "") -> dict[str
     bot_name = str(result.get("app_name") or result.get("name") or "")
     manage_url = f"{open_base}/app/{app_id}"
 
-    if open_id:
-        _send_greeting(app_id, app_secret, open_id, open_base=open_base, greeting=greeting_text)
-    else:
-        _log_warn("owner", "open_id not obtained, skipping greeting")
-
     finish = {
         "app_id": app_id,
         "app_secret": app_secret,
@@ -270,6 +284,11 @@ def register_feishu_app(*, avatar_url: str = "", greeting: str = "") -> dict[str
         "manage_url": manage_url,
         "tenant_brand": tenant_brand,
     }
+    # Persist the credentials *before* any best-effort network side-effect.
+    # The greeting used to run first with no timeout: when the request stalled,
+    # the process never reached ``_save_state`` nor emitted the finish event,
+    # so the app was created on the Feishu side but the UI reported failure and
+    # the user had to paste the credentials by hand.
     _save_state({"phase": "done", **finish})
     return finish
 
@@ -290,6 +309,7 @@ def cmd_init() -> None:
 
 def cmd_create(avatar_url: str = "", greeting: str = "") -> None:
     platform_label = "Lark" if PLATFORM == "lark" else "飞书"
+    greeting_text = greeting.strip() or str(_pcfg("default_greeting"))
     _log_info("login", f"Starting {platform_label} scan-to-create flow...")
     try:
         finish = register_feishu_app(avatar_url=avatar_url, greeting=greeting)
@@ -315,12 +335,40 @@ def cmd_create(avatar_url: str = "", greeting: str = "") -> None:
         finish,
     )
 
+    # Best effort and strictly *after* the finish event: the UI already has the
+    # credentials, so a slow or failing greeting can no longer break the flow.
+    open_id = str(finish.get("open_id") or "")
+    if not open_id:
+        _log_warn("owner", "open_id not obtained, skipping greeting")
+        return
+
+    def _greet() -> None:
+        try:
+            _send_greeting(
+                finish["app_id"],
+                finish["app_secret"],
+                open_id,
+                open_base=_open_base_for_brand(str(finish.get("tenant_brand") or PLATFORM)),
+                greeting=greeting_text,
+            )
+        except Exception:  # pragma: no cover - greeting is non-critical
+            _log_warn("greeting", "Greeting skipped")
+
+    # ``urlopen(timeout=...)`` does not bound DNS resolution, so a nameserver
+    # stall could still hang the call. Run it on a daemon thread and give up
+    # after a hard deadline: the process must be free to exit.
+    worker = threading.Thread(target=_greet, daemon=True)
+    worker.start()
+    worker.join(timeout=_GREETING_TIMEOUT_S + 2.0)
+    if worker.is_alive():
+        _log_warn("greeting", "Greeting timed out; continuing")
+
 
 def cmd_cleanup() -> None:
-    sf = _state_file()
-    if os.path.isfile(sf):
-        with contextlib.suppress(OSError):
-            os.remove(sf)
+    for sf in (_state_file(), _legacy_state_file()):
+        if os.path.isfile(sf):
+            with contextlib.suppress(OSError):
+                os.remove(sf)
     _log_success("cleanup", "Cleaned up")
 
 

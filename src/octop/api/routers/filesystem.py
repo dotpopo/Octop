@@ -18,6 +18,7 @@ Security notes:
 from __future__ import annotations
 
 import asyncio
+from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Depends, Query
@@ -52,6 +53,28 @@ def _user_workspace_root(server: Any, user: User) -> str | None:
     return effective_workspace_root_dir(
         server.services.user_policy_repo.get(user.id, POLICY_WORKSPACE_ROOT_DIR)
     )
+
+
+def _agent_default_root_dir(server: Any) -> str:
+    """Default ``root_dir`` for *new* agents: the drive that holds their workspace.
+
+    Agent workspaces always live under ``{OCTOP_HOME}/agents/<id>``, which is
+    frequently on a different drive than the user's home. Pre-filling the
+    home drive (``C:/``) would put every agent's own workspace outside its
+    backend root, and skill packages (which require the root to cover the
+    workspace) would be refused outright.
+    """
+    paths = getattr(getattr(server, "services", None), "paths", None)
+    agents_dir = getattr(paths, "agents_dir", None)
+    if agents_dir is None:
+        return host_fs_tree_root()
+    try:
+        anchor = Path(agents_dir).resolve().anchor
+    except OSError:
+        return host_fs_tree_root()
+    if not anchor:
+        return host_fs_tree_root()
+    return host_path_text(anchor)
 
 
 class ProbeBody(BaseModel):
@@ -92,9 +115,11 @@ async def filesystem_defaults(
     """
     in_container = running_in_container()
     allowed = _user_workspace_root(server, user)
+    agent_default = _agent_default_root_dir(server)
     if allowed:
         return {
             "default_root_dir": allowed,
+            "agent_default_root_dir": allowed,
             "tree_root": allowed,
             "browse_roots": [allowed],
             "jail_enforced": host_jail_enforced(),
@@ -103,6 +128,7 @@ async def filesystem_defaults(
     root = host_fs_tree_root()
     return {
         "default_root_dir": root,
+        "agent_default_root_dir": agent_default,
         "tree_root": root,
         "browse_roots": host_browse_roots(),
         "jail_enforced": host_jail_enforced(),
@@ -146,6 +172,11 @@ async def list_host_dirs(
         resolved = assert_safe_host_path(path, restrict_to_home=False, restrict_to_root=allowed)
     except ValueError as exc:
         raise OctopError(ErrorCode.WORKSPACE_OP_UNSUPPORTED, str(exc)) from exc
+    except OSError as exc:
+        # Windows raises WinError 4392 / 5 on broken reparse points and on
+        # directories we cannot stat. Surface a clean 4xx instead of a 500
+        # (a 500 makes the picker retry forever and spam toasts).
+        raise OctopError(ErrorCode.WORKSPACE_OP_UNSUPPORTED, f"cannot list: {path}") from exc
     return {"path": host_path_text(resolved), "entries": entries}
 
 
@@ -157,12 +188,15 @@ async def probe_host_dir(
 ) -> dict[str, Any]:
     """Check whether Octop can use *path* as a local backend root_dir."""
     allowed = _user_workspace_root(server, user)
-    return await asyncio.to_thread(
-        probe_host_root_dir,
-        body.path,
-        restrict_to_home=False,
-        restrict_to_root=allowed,
-    )
+    try:
+        return await asyncio.to_thread(
+            probe_host_root_dir,
+            body.path,
+            restrict_to_home=False,
+            restrict_to_root=allowed,
+        )
+    except OSError as exc:
+        return {"ok": False, "code": "not_directory", "detail": str(exc)}
 
 
 @router.post(

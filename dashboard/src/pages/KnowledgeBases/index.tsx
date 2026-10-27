@@ -78,6 +78,7 @@ import {
 import { OctopEmptyMascot } from "../../components/EmptyState";
 import DocumentPreviewCore from "../../components/DocumentPreviewCore";
 import DocumentPreviewLoading from "../../components/DocumentPreviewLoading";
+import HtmlPreviewFrame from "../../components/HtmlPreviewFrame";
 import Markdown from "../../components/Markdown";
 import StreamSetupGuide from "../../components/StreamSetupGuide/StreamSetupGuide";
 import { CopyableResourceId } from "../../components/CopyableResourceId";
@@ -124,11 +125,21 @@ import {
   canPreviewKnowledgeDocument,
   canRichPreviewKnowledgeDocument,
   isEditableKnowledgeDocument,
+  isKnowledgeHtmlDocument,
   isKnowledgeMarkdownDocument,
+  mediaKindForDocument,
+  textFormatForDocument,
 } from "../../utils/knowledgeDocPreview";
+import {
+  MAX_DROPPED_FILES,
+  collectDroppedFiles,
+  joinDroppedPath,
+  type DroppedFile,
+} from "../../utils/dropEntries";
 import TextDocumentEditorModal, {
   type TextDocumentFormat,
 } from "./TextDocumentEditorModal";
+import MediaDocumentPreview from "./MediaDocumentPreview";
 import styles from "./index.module.less";
 
 type BaseFormValues = {
@@ -142,7 +153,9 @@ type DocsViewMode = "card" | "table";
 const DOCS_VIEW_STORAGE_KEY = "octop:knowledge-bases-docs-view";
 
 const BASE_DOCUMENT_TYPES =
-  ".md,.markdown,.txt,.rst,.html,.htm,.json,.jsonl,.yaml,.yml,.csv,.tsv,.pdf,.doc,.wps,.docx,.pptx,.xls,.xlsx,.xlsm";
+  ".md,.markdown,.txt,.rst,.html,.htm,.json,.jsonl,.yaml,.yml,.csv,.tsv,.pdf,.doc,.wps,.docx,.pptx,.xls,.xlsx,.xlsm" +
+  // Audio / video are stored + played back; they are never text-indexed.
+  ",.mp3,.wav,.m4a,.aac,.flac,.ogg,.opus,.mp4,.m4v,.mov,.webm,.mkv,.avi";
 const OCR_DOCUMENT_TYPES = ".png,.jpg,.jpeg,.webp";
 
 function loadDocsViewMode(): DocsViewMode {
@@ -377,6 +390,8 @@ export default function KnowledgeBasesPage() {
   const [previewDocId, setPreviewDocId] = useState<string | null>(null);
   const [previewHasOriginal, setPreviewHasOriginal] = useState(false);
   const [previewAsMarkdown, setPreviewAsMarkdown] = useState(false);
+  /** Render the preview as live HTML (sandboxed iframe) instead of raw text. */
+  const [previewAsHtml, setPreviewAsHtml] = useState(false);
   const [previewMaximized, setPreviewMaximized] = useState(false);
   const [mdOutlineOpen, setMdOutlineOpen] = useState(true);
   const [mdActiveOutlineIndex, setMdActiveOutlineIndex] = useState(0);
@@ -388,7 +403,13 @@ export default function KnowledgeBasesPage() {
   const mdFindInputRef = useRef<InputRef | null>(null);
   const mdFindHitsRef = useRef<{ node: Text; start: number }[]>([]);
   const previewTextAbortRef = useRef<AbortController | null>(null);
-  const isRichPreview = Boolean(previewKind || previewAsMarkdown);
+  // 音频/视频走原生播放器，不抽文本（后端也不索引它们）。
+  const previewMediaKind = previewDocId
+    ? mediaKindForDocument({ filename: previewFilename })
+    : null;
+  const isRichPreview = Boolean(
+    previewKind || previewAsMarkdown || previewAsHtml || previewMediaKind,
+  );
 
   const [textEditorOpen, setTextEditorOpen] = useState(false);
   const [textEditorMode, setTextEditorMode] = useState<"create" | "edit">(
@@ -1373,16 +1394,16 @@ export default function KnowledgeBasesPage() {
     message.info(t("models.localDownloadBackground"));
   };
 
-  const uploadDocuments = async (files: FileList | File[] | null) => {
-    if (!selected || !files || !usable || isAtDocumentLimit) return;
+  const uploadDocuments = async (incoming: DroppedFile[] | null) => {
+    if (!selected || !incoming || incoming.length === 0 || !usable) return;
+    if (isAtDocumentLimit) return;
     if (uploadInFlightRef.current) return;
     const baseId = selected.id;
     const remaining =
       documentCap === null
         ? Number.POSITIVE_INFINITY
         : Math.max(0, documentCap - fileCount);
-    const incoming = Array.from(files);
-    const matched = incoming.filter((file) =>
+    const matched = incoming.filter(({ file }) =>
       fileMatchesAccept(file, supportedDocumentTypes),
     );
     const skippedType = incoming.length - matched.length;
@@ -1401,7 +1422,7 @@ export default function KnowledgeBasesPage() {
       );
     }
     const oversized = chosen.filter(
-      (file) => file.size > limits.max_document_bytes,
+      ({ file }) => file.size > limits.max_document_bytes,
     );
     if (oversized.length > 0) {
       message.error(
@@ -1414,23 +1435,25 @@ export default function KnowledgeBasesPage() {
     }
     uploadInFlightRef.current = true;
     try {
-      for (const [index, file] of chosen.entries()) {
+      // 嵌套路径的父目录由后端 create_document 自动补齐（ensure_folder 幂等），
+      // 前端不用再单独建，省掉一次拖一个大目录时成百上千次多余请求。
+      for (const [index, item] of chosen.entries()) {
         setUploadState({
           baseId,
-          filename: file.name,
+          filename: item.path,
           index: index + 1,
           total: chosen.length,
           percent: 0,
         });
         await knowledgeBasesApi.uploadDocument(
           baseId,
-          file,
-          joinKnowledgePath(currentFolder, file.name),
+          item.file,
+          item.path,
           (percent) =>
             setUploadState((current) =>
               current &&
               current.baseId === baseId &&
-              current.filename === file.name
+              current.filename === item.path
                 ? { ...current, percent }
                 : current,
             ),
@@ -1500,7 +1523,23 @@ export default function KnowledgeBasesPage() {
     event.stopPropagation();
     resetDragActive();
     if (!canDropUpload) return;
-    void uploadDocuments(event.dataTransfer.files);
+    const transfer = event.dataTransfer;
+    const folder = currentFolder;
+    // 文件夹不会出现在 dataTransfer.files 里，必须走 entries 递归展开。
+    void (async () => {
+      const { files, truncated } = await collectDroppedFiles(transfer);
+      if (truncated) {
+        message.warning(
+          t("knowledgeBases.dropTooManyFiles", { count: MAX_DROPPED_FILES }),
+        );
+      }
+      await uploadDocuments(
+        files.map(({ file, path }) => ({
+          file,
+          path: joinDroppedPath(folder, path),
+        })),
+      );
+    })();
   };
 
   const createFolder = async () => {
@@ -1588,6 +1627,11 @@ export default function KnowledgeBasesPage() {
     const rich = canRichPreviewKnowledgeDocument(document);
     const kind = rich ? getDocKind(document.filename) : null;
     const asMarkdown = isKnowledgeMarkdownDocument(document);
+    // HTML 用原始 UTF-8 文本渲染成 iframe，而不是走「提取纯文本」那条路，
+    // 否则样式和脚本全丢（用户看到的是一坨文本）。
+    const asHtml = isKnowledgeHtmlDocument(document);
+    // 音视频没有可抽的文本，直接交给播放器读原始文件。
+    const mediaKind = mediaKindForDocument(document);
     previewTextAbortRef.current?.abort();
     const abort = new AbortController();
     previewTextAbortRef.current = abort;
@@ -1597,6 +1641,7 @@ export default function KnowledgeBasesPage() {
     setPreviewDocId(document.id);
     setPreviewHasOriginal(canDownloadKnowledgeOriginal(document));
     setPreviewAsMarkdown(asMarkdown);
+    setPreviewAsHtml(asHtml);
     setPreviewText("");
     setMdOutlineOpen(true);
     setMdActiveOutlineIndex(0);
@@ -1604,14 +1649,15 @@ export default function KnowledgeBasesPage() {
     setMdFindQuery("");
     setMdFindIndex(0);
     setMdFindHitCount(0);
-    if (kind) {
+    if (kind || mediaKind) {
       setPreviewLoading(false);
       return;
     }
     setPreviewLoading(true);
     try {
       // Prefer raw UTF-8 for editable text so markdown preview matches the file.
-      if (asMarkdown || isEditableKnowledgeDocument(document)) {
+      // HTML needs the same raw text: the extracted-text endpoint strips tags.
+      if (asMarkdown || asHtml || isEditableKnowledgeDocument(document)) {
         const payload = await knowledgeBasesApi.getTextDocument(
           selected.id,
           document.id,
@@ -1642,6 +1688,24 @@ export default function KnowledgeBasesPage() {
       if (!abort.signal.aborted) setPreviewLoading(false);
     }
   };
+
+  // HTML 预览里的 localStorage 快照（批注、勾选状态）——服务端持久化，
+  // 这样刷新和换设备都不会丢，同库其他人也能看到。
+  const loadPreviewHtmlState = useCallback(async () => {
+    const kbId = selected?.id;
+    if (!kbId || !previewDocId) return {};
+    const res = await knowledgeBasesApi.getHtmlState(kbId, previewDocId);
+    return res?.state ?? {};
+  }, [selected?.id, previewDocId]);
+
+  const savePreviewHtmlState = useCallback(
+    async (state: Record<string, string>) => {
+      const kbId = selected?.id;
+      if (!kbId || !previewDocId) return;
+      await knowledgeBasesApi.saveHtmlState(kbId, previewDocId, state);
+    },
+    [selected?.id, previewDocId],
+  );
 
   const downloadDocumentOriginal = async (
     documentId: string,
@@ -1765,12 +1829,7 @@ export default function KnowledgeBasesPage() {
     setTextEditorMode("edit");
     setTextEditorDocId(document.id);
     setTextEditorName(document.filename);
-    setTextEditorFormat(
-      document.filename.toLowerCase().endsWith(".txt") ||
-        document.content_type === "text/plain"
-        ? "txt"
-        : "md",
-    );
+    setTextEditorFormat(textFormatForDocument(document));
     setTextEditorContent("");
     setTextEditorOpen(true);
     setTextEditorLoading(true);
@@ -1781,12 +1840,7 @@ export default function KnowledgeBasesPage() {
       );
       setTextEditorContent(payload.text);
       setTextEditorName(payload.filename);
-      setTextEditorFormat(
-        payload.content_type === "text/plain" ||
-          payload.filename.toLowerCase().endsWith(".txt")
-          ? "txt"
-          : "md",
-      );
+      setTextEditorFormat(textFormatForDocument(payload));
     } catch (error) {
       setTextEditorOpen(false);
       message.error(
@@ -2388,9 +2442,19 @@ export default function KnowledgeBasesPage() {
                         type="file"
                         multiple
                         accept={supportedDocumentTypes}
-                        onChange={(event) =>
-                          void uploadDocuments(event.target.files)
-                        }
+                        onChange={(event) => {
+                          const folder = currentFolder;
+                          const picked = Array.from(
+                            event.target.files ?? [],
+                          ).map((file) => ({
+                            file,
+                            path: joinDroppedPath(
+                              folder,
+                              file.webkitRelativePath || file.name,
+                            ),
+                          }));
+                          void uploadDocuments(picked);
+                        }}
                       />
                       {canWriteSelected ? (
                         <Button
@@ -2963,6 +3027,28 @@ export default function KnowledgeBasesPage() {
                       )
                   : undefined
               }
+            />
+          </div>
+        ) : previewMediaKind ? (
+          <div
+            className={styles.richPreviewBody}
+            data-preview-fullscreen-root=""
+          >
+            <MediaDocumentPreview
+              kind={previewMediaKind}
+              filename={previewFilename}
+              fetchBlob={fetchPreviewBlob}
+            />
+          </div>
+        ) : previewAsHtml ? (
+          <div
+            className={styles.richPreviewBody}
+            data-preview-fullscreen-root=""
+          >
+            <HtmlPreviewFrame
+              html={previewText}
+              loadState={loadPreviewHtmlState}
+              saveState={savePreviewHtmlState}
             />
           </div>
         ) : previewAsMarkdown ? (

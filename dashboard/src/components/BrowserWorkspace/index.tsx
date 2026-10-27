@@ -5,17 +5,19 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { Button, Select, Tag, Tooltip, Space } from "antd";
+import { Button, Select, Tag, Tooltip, Space, message } from "antd";
 import { useTranslation } from "react-i18next";
 import {
   AlertTriangle,
   ArrowLeftRight,
   Globe,
+  House,
   Monitor,
   RefreshCw,
   User,
 } from "lucide-react";
 import { api } from "../../api";
+import { browserApi } from "../../api/modules/browser";
 import { bridgeApi } from "../../api/modules/bridge";
 import type {
   BrowserSession,
@@ -93,6 +95,8 @@ const BrowserWorkspace: React.FC<BrowserWorkspaceProps> = ({
   const panelRef = useRef<HTMLDivElement | null>(null);
 
   const [url, setUrl] = useState(DEFAULT_URL);
+  // 服务端持久化的默认首页；拿到之前先用内置默认值占位。
+  const [homeUrl, setHomeUrl] = useState(DEFAULT_URL);
   const urlEditingRef = useRef(false);
   const [session, setSession] = useState<BrowserSession | null>(null);
   const [authAlert, setAuthAlert] = useState<string | null>(null);
@@ -286,6 +290,37 @@ const BrowserWorkspace: React.FC<BrowserWorkspaceProps> = ({
     [sessionId, sessionInfo, session, bridgeConnectionId, t],
   );
 
+  // 读服务端默认首页：改过之后，所有新打开的工作台浏览器都用同一个地址。
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await browserApi.getDefaultUrl();
+        if (cancelled || !res?.url) return;
+        setHomeUrl(res.url);
+        // 只在用户没动过地址栏时替换，避免覆盖正在输入的地址。
+        setUrl((prev) => (prev === DEFAULT_URL ? res.url : prev));
+      } catch {
+        // 读不到就继续用内置默认值，不打断浏览器
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleSetDefault = useCallback(async () => {
+    const target = normalizeUrl(url);
+    if (!target) return;
+    try {
+      const res = await browserApi.setDefaultUrl(target);
+      setHomeUrl(res.url);
+      message.success(t("browserWorkspace.defaultSaved", { url: res.url }));
+    } catch (err) {
+      showApiError(err, t("browserWorkspace.defaultSaveFailed"), t);
+    }
+  }, [url, t]);
+
   const handleRetry = useCallback(() => {
     // Pass an empty url so the backend reattaches to whatever tab the
     // agent already has open instead of force-navigating to DEFAULT_URL.
@@ -379,6 +414,19 @@ const BrowserWorkspace: React.FC<BrowserWorkspaceProps> = ({
           navUrl={url}
           onNavUrlChange={setUrl}
           onNavigate={handleNavigate}
+          addressBarExtra={
+            <Tooltip title={t("browserWorkspace.setDefaultHint", { url: homeUrl })}>
+              <Button
+                size="small"
+                icon={<House size={14} />}
+                aria-label={t("browserWorkspace.setDefault")}
+                onClick={() => void handleSetDefault()}
+                disabled={!normalizeUrl(url)}
+              >
+                {t("browserWorkspace.setDefault")}
+              </Button>
+            </Tooltip>
+          }
           interactive={isStreaming && isInteractive}
           onReconnect={handleRetry}
           bookmarked={bookmarked}

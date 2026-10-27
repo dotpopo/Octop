@@ -133,6 +133,10 @@ class OctopConfig:
     default_timezone: str = "Asia/Shanghai"
     enable_dashboard: bool = True
     enable_api_docs: bool = False
+    # 关掉「发现新版本」提示与 PyPI 探测。
+    # 便携版常常是「源码 + 本地补丁」的形态，界面上的升级入口会引导用户
+    # 覆盖掉这些本地改动，所以允许显式关闭。
+    disable_update_check: bool = False
     history_v2_enabled: bool = False
     require_setup_password: bool = True
     database: DatabaseConfig = field(default_factory=DatabaseConfig)
@@ -491,6 +495,12 @@ def load_config(path: Path) -> OctopConfig:
         merged["enable_api_docs"] = _coerce_bool(
             "OCTOP_ENABLE_API_DOCS", v, bool(merged["enable_api_docs"])
         )
+    if v := os.environ.get("OCTOP_DISABLE_UPDATE_CHECK"):
+        merged["disable_update_check"] = _coerce_bool(
+            "OCTOP_DISABLE_UPDATE_CHECK",
+            v,
+            bool(merged.get("disable_update_check", False)),
+        )
     if v := os.environ.get("OCTOP_REQUIRE_SETUP_PASSWORD"):
         merged["require_setup_password"] = _coerce_bool(
             "OCTOP_REQUIRE_SETUP_PASSWORD", v, bool(merged["require_setup_password"])
@@ -607,6 +617,7 @@ def load_config(path: Path) -> OctopConfig:
         default_timezone=str(merged.get("default_timezone") or "Asia/Shanghai"),
         enable_dashboard=bool(merged["enable_dashboard"]),
         enable_api_docs=bool(merged["enable_api_docs"]),
+        disable_update_check=bool(merged.get("disable_update_check", False)),
         history_v2_enabled=_coerce_bool(
             "OCTOP_HISTORY_V2_ENABLED",
             os.environ.get(

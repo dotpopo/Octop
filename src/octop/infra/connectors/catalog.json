@@ -2,8 +2,48 @@
   "version": 1,
   "connectors": [
     {
+      "kind": "octop-kb",
+      "name": {
+        "en": "Octop Knowledge Base",
+        "zh": "Octop 知识库"
+      },
+      "description": {
+        "en": "Read and write Octop's built-in knowledge bases: create or update documents and rebuild indexes",
+        "zh": "读写 Octop 内置知识库：新建/更新文档、重建索引"
+      },
+      "auth_kind": "custom_fields",
+      "doc_url": "https://github.com/TencentCloud/Octop",
+      "icon": "octop-kb",
+      "color": "#0f766e",
+      "phase": "available",
+      "mcp_mode": "gateway",
+      "category": "knowledge",
+      "auth_hint": {
+        "en": "No credentials needed. Leave it empty, or set a user ID to act on that user's behalf.",
+        "zh": "无需凭据，留空即可。如需固定身份，可填写用户 ID。"
+      },
+      "credential_fields": [
+        {
+          "key": "user_id",
+          "label": {
+            "en": "Operator user ID",
+            "zh": "操作身份（用户 ID）"
+          },
+          "required": false,
+          "placeholder": "1",
+          "help": {
+            "en": "Leave empty to act as admin. Knowledge base visibility is computed from this user.",
+            "zh": "留空默认使用管理员账号。知识库的可见范围按这个用户计算。"
+          }
+        }
+      ]
+    },
+    {
       "kind": "tencent-docs",
-      "name": { "en": "Tencent Docs", "zh": "腾讯文档" },
+      "name": {
+        "en": "Tencent Docs",
+        "zh": "腾讯文档"
+      },
       "description": {
         "en": "Read and write Tencent Docs, Smart Sheets, and workspace files",
         "zh": "读写腾讯文档、智能表格与空间文件"
@@ -37,7 +77,10 @@
     },
     {
       "kind": "tencent-ima",
-      "name": { "en": "Tencent IMA", "zh": "腾讯 IMA" },
+      "name": {
+        "en": "Tencent IMA",
+        "zh": "腾讯 IMA"
+      },
       "description": {
         "en": "Read, write, search, and manage notes and knowledge bases",
         "zh": "笔记与知识库读写、检索与管理"
@@ -58,7 +101,10 @@
     },
     {
       "kind": "tencent-meeting",
-      "name": { "en": "Tencent Meeting", "zh": "腾讯会议" },
+      "name": {
+        "en": "Tencent Meeting",
+        "zh": "腾讯会议"
+      },
       "description": {
         "en": "Manage meetings, recordings, and AI summaries",
         "zh": "会议管理、查询、录制与智能纪要"
@@ -80,7 +126,10 @@
     },
     {
       "kind": "tencent-news",
-      "name": { "en": "Tencent News", "zh": "腾讯新闻" },
+      "name": {
+        "en": "Tencent News",
+        "zh": "腾讯新闻"
+      },
       "description": {
         "en": "Search news and follow trending topics",
         "zh": "新闻搜索与热点订阅"
@@ -102,7 +151,10 @@
     },
     {
       "kind": "wechat-reading",
-      "name": { "en": "Weixin Reading", "zh": "微信读书" },
+      "name": {
+        "en": "Weixin Reading",
+        "zh": "微信读书"
+      },
       "description": {
         "en": "Sync your bookshelf and reading notes",
         "zh": "书架同步与读书笔记"
@@ -122,7 +174,10 @@
     },
     {
       "kind": "tencent-lexiang",
-      "name": { "en": "Tencent Lexiang", "zh": "腾讯乐享" },
+      "name": {
+        "en": "Tencent Lexiang",
+        "zh": "腾讯乐享"
+      },
       "description": {
         "en": "Search, read, create, and manage knowledge-base documents",
         "zh": "知识库检索、阅读、创建与文档管理"
@@ -144,7 +199,10 @@
     },
     {
       "kind": "tencent-weiyun",
-      "name": { "en": "Tencent Weiyun", "zh": "腾讯微云" },
+      "name": {
+        "en": "Tencent Weiyun",
+        "zh": "腾讯微云"
+      },
       "description": {
         "en": "Official MCP: list, upload, download, share, and manage cloud files",
         "zh": "官方 MCP：网盘列表、上传、下载、分享与文件管理"
@@ -180,7 +238,10 @@
     },
     {
       "kind": "qq-mail",
-      "name": { "en": "Personal Mail", "zh": "个人邮箱" },
+      "name": {
+        "en": "Personal Mail",
+        "zh": "个人邮箱"
+      },
       "description": {
         "en": "Connect QQ Mail, NetEase Mail, Gmail, and others over IMAP/SMTP",
         "zh": "通过 IMAP/SMTP 连接 QQ 邮箱、网易邮箱、Gmail 等"
@@ -200,7 +261,10 @@
     },
     {
       "kind": "qq-music",
-      "name": { "en": "QQ Music", "zh": "QQ 音乐" },
+      "name": {
+        "en": "QQ Music",
+        "zh": "QQ 音乐"
+      },
       "description": {
         "en": "Search songs, charts, playlists, and listening reports",
         "zh": "搜歌、排行榜、歌单与听歌报告"
@@ -221,7 +285,10 @@
     },
     {
       "kind": "fliggy",
-      "name": { "en": "Fliggy", "zh": "飞猪" },
+      "name": {
+        "en": "Fliggy",
+        "zh": "飞猪"
+      },
       "description": {
         "en": "Smart search for flights, hotels, attractions, and itineraries",
         "zh": "机票、酒店、景点与行程智能搜索"
@@ -243,7 +310,10 @@
     },
     {
       "kind": "baidu-map",
-      "name": { "en": "Baidu Maps", "zh": "百度地图" },
+      "name": {
+        "en": "Baidu Maps",
+        "zh": "百度地图"
+      },
       "description": {
         "en": "Place search, route planning, and weather",
         "zh": "地点检索、路线规划与天气查询"
@@ -265,7 +335,10 @@
     },
     {
       "kind": "ctrip-wendao",
-      "name": { "en": "Trip.com Wendao", "zh": "携程问道" },
+      "name": {
+        "en": "Trip.com Wendao",
+        "zh": "携程问道"
+      },
       "description": {
         "en": "Q&A and recommendations for hotels, flights, and trips",
         "zh": "酒店、机票与行程问答推荐"
@@ -287,7 +360,10 @@
     },
     {
       "kind": "meituan-travel",
-      "name": { "en": "Meituan Travel", "zh": "美团旅游助手" },
+      "name": {
+        "en": "Meituan Travel",
+        "zh": "美团旅游助手"
+      },
       "description": {
         "en": "Q&A for hotels, flights, trains, attractions, and itineraries",
         "zh": "酒店、机票、火车票、景点与行程问答"
@@ -309,7 +385,10 @@
     },
     {
       "kind": "didi",
-      "name": { "en": "DiDi", "zh": "滴滴" },
+      "name": {
+        "en": "DiDi",
+        "zh": "滴滴"
+      },
       "description": {
         "en": "Ride estimates and booking, place search, and trip routing",
         "zh": "网约车预估/叫车、地点检索与出行路线规划"
@@ -332,7 +411,10 @@
     },
     {
       "kind": "yuandian",
-      "name": { "en": "Yuandian", "zh": "元典" },
+      "name": {
+        "en": "Yuandian",
+        "zh": "元典"
+      },
       "description": {
         "en": "Laws, case documents, company data, and legal hallucination checks",
         "zh": "法律法规、案例文书、企业信息与法律幻觉检测"
@@ -354,7 +436,10 @@
     },
     {
       "kind": "qcc",
-      "name": { "en": "Qichacha", "zh": "企查查" },
+      "name": {
+        "en": "Qichacha",
+        "zh": "企查查"
+      },
       "description": {
         "en": "One-click OAuth or paste an API Key to query companies, risk, IP, operations, and executives",
         "zh": "一键 OAuth 或粘贴 API Key，接入企业、风险、知识产权、经营及董监高五类数据"
@@ -381,7 +466,10 @@
     },
     {
       "kind": "tencent-ardot",
-      "name": { "en": "Tencent Ardot", "zh": "腾讯设计 Ardot" },
+      "name": {
+        "en": "Tencent Ardot",
+        "zh": "腾讯设计 Ardot"
+      },
       "description": {
         "en": "Official Tencent design-platform MCP: read/write drafts, design systems, and export",
         "zh": "腾讯设计平台官方 MCP：设计稿读写、设计系统与导出"
@@ -404,7 +492,10 @@
     },
     {
       "kind": "youdao-note",
-      "name": { "en": "Youdao Note", "zh": "有道云笔记" },
+      "name": {
+        "en": "Youdao Note",
+        "zh": "有道云笔记"
+      },
       "description": {
         "en": "Official MCP: create, search, organize, and manage notes",
         "zh": "官方 MCP：笔记创建、搜索、整理与管理"
@@ -426,7 +517,10 @@
     },
     {
       "kind": "notion",
-      "name": { "en": "Notion", "zh": "Notion" },
+      "name": {
+        "en": "Notion",
+        "zh": "Notion"
+      },
       "description": {
         "en": "Official MCP: search and read/write pages and databases",
         "zh": "官方 MCP：搜索、读写页面与数据库"
@@ -449,7 +543,10 @@
     },
     {
       "kind": "openalex",
-      "name": { "en": "OpenAlex", "zh": "OpenAlex" },
+      "name": {
+        "en": "OpenAlex",
+        "zh": "OpenAlex"
+      },
       "description": {
         "en": "Official MCP: search scholarly works, citations, research entities, and statistics",
         "zh": "官方 MCP：检索学术文献、引文、研究实体与统计分析"
@@ -474,7 +571,10 @@
     },
     {
       "kind": "dida365",
-      "name": { "en": "TickTick", "zh": "滴答清单" },
+      "name": {
+        "en": "TickTick",
+        "zh": "滴答清单"
+      },
       "description": {
         "en": "Official MCP: tasks, lists, habits, and focus records",
         "zh": "官方 MCP：任务、清单、习惯与专注记录"
@@ -499,7 +599,10 @@
     },
     {
       "kind": "feishu-cli",
-      "name": { "en": "Feishu CLI", "zh": "飞书 CLI" },
+      "name": {
+        "en": "Feishu CLI",
+        "zh": "飞书 CLI"
+      },
       "description": {
         "en": "Use the official lark-cli for docs, Bitable, calendar, and messages (host CLI required)",
         "zh": "通过官方 lark-cli 操作文档、多维表格、日历与消息（需主机安装 CLI）"
@@ -520,7 +623,10 @@
     },
     {
       "kind": "wecom-cli",
-      "name": { "en": "WeCom CLI", "zh": "企业微信 CLI" },
+      "name": {
+        "en": "WeCom CLI",
+        "zh": "企业微信 CLI"
+      },
       "description": {
         "en": "Use the official wecom-cli for docs, calendar, and messages (host CLI required)",
         "zh": "通过官方 wecom-cli 操作文档、日程与消息（需主机安装 CLI）"
@@ -541,7 +647,10 @@
     },
     {
       "kind": "dingtalk-cli",
-      "name": { "en": "DingTalk CLI", "zh": "钉钉 CLI" },
+      "name": {
+        "en": "DingTalk CLI",
+        "zh": "钉钉 CLI"
+      },
       "description": {
         "en": "Use the official DingTalk Workspace CLI (dws) for contacts, chat, calendar, docs and more (host CLI required)",
         "zh": "通过官方钉钉 Workspace CLI（dws）操作通讯录、聊天、日程、文档等（需主机安装 CLI）"
@@ -562,7 +671,10 @@
       "credential_fields": [
         {
           "key": "client_id",
-          "label": { "en": "AppKey (Client ID)", "zh": "AppKey（Client ID）" },
+          "label": {
+            "en": "AppKey (Client ID)",
+            "zh": "AppKey（Client ID）"
+          },
           "required": false,
           "help": {
             "en": "Only for a custom DingTalk app; fill both or leave both empty",
@@ -571,7 +683,10 @@
         },
         {
           "key": "client_secret",
-          "label": { "en": "AppSecret (Client Secret)", "zh": "AppSecret（Client Secret）" },
+          "label": {
+            "en": "AppSecret (Client Secret)",
+            "zh": "AppSecret（Client Secret）"
+          },
           "field_type": "password",
           "required": false,
           "secret": true
@@ -580,7 +695,10 @@
     },
     {
       "kind": "agently-cli",
-      "name": { "en": "Agent Mail", "zh": "Agent Mail" },
+      "name": {
+        "en": "Agent Mail",
+        "zh": "Agent Mail"
+      },
       "description": {
         "en": "Use an independent Agent mailbox through the official CLI, with mail, attachments, device authorization and two-phase confirmation.",
         "zh": "通过官方 CLI 使用独立的 Agent 邮箱，支持邮件与附件、设备码授权和两阶段确认。"
@@ -601,7 +719,10 @@
     },
     {
       "kind": "obsidian-cli",
-      "name": { "en": "Obsidian", "zh": "Obsidian" },
+      "name": {
+        "en": "Obsidian",
+        "zh": "Obsidian"
+      },
       "description": {
         "en": "Search, read, and write notes in a vault via the official Obsidian CLI (Obsidian must be running on this host)",
         "zh": "通过官方 Obsidian CLI 搜索、阅读和写入指定库中的笔记（需本机运行 Obsidian）"
@@ -622,8 +743,14 @@
       "credential_fields": [
         {
           "key": "vault",
-          "label": { "en": "Vault name", "zh": "库名" },
-          "placeholder": { "en": "e.g. Notes", "zh": "例如 Notes" },
+          "label": {
+            "en": "Vault name",
+            "zh": "库名"
+          },
+          "placeholder": {
+            "en": "e.g. Notes",
+            "zh": "例如 Notes"
+          },
           "help": {
             "en": "The vault name in the Obsidian sidebar, not a folder path",
             "zh": "Obsidian 侧边栏显示的库名，不是文件夹路径"
@@ -631,7 +758,10 @@
         },
         {
           "key": "binary_path",
-          "label": { "en": "CLI path", "zh": "CLI 路径" },
+          "label": {
+            "en": "CLI path",
+            "zh": "CLI 路径"
+          },
           "required": false,
           "placeholder": "/usr/local/bin/obsidian",
           "help": {
@@ -643,7 +773,10 @@
     },
     {
       "kind": "yuque-mcp",
-      "name": { "en": "Yuque (official MCP)", "zh": "语雀（官方 MCP）" },
+      "name": {
+        "en": "Yuque (official MCP)",
+        "zh": "语雀（官方 MCP）"
+      },
       "description": {
         "en": "Search, read, and write Yuque books and docs via the official Yuque MCP server (stdio)",
         "zh": "通过官方语雀 MCP（本地进程 stdio）检索、读写知识库与文档"
@@ -664,7 +797,10 @@
     },
     {
       "kind": "weknora",
-      "name": { "en": "WeKnora", "zh": "WeKnora" },
+      "name": {
+        "en": "WeKnora",
+        "zh": "WeKnora"
+      },
       "description": {
         "en": "Connect a private WeKnora knowledge base for read-only search and document reading",
         "zh": "连接 WeKnora 私有知识库，提供只读检索与文档阅读"
@@ -684,7 +820,10 @@
       "credential_fields": [
         {
           "key": "base_url",
-          "label": { "en": "Service URL", "zh": "服务地址" },
+          "label": {
+            "en": "Service URL",
+            "zh": "服务地址"
+          },
           "field_type": "url",
           "placeholder": {
             "en": "http://127.0.0.1:8080 or https://weknora.example.com",
@@ -697,7 +836,10 @@
         },
         {
           "key": "api_key",
-          "label": { "en": "API Key", "zh": "API Key" },
+          "label": {
+            "en": "API Key",
+            "zh": "API Key"
+          },
           "field_type": "password",
           "required": false,
           "placeholder": {
@@ -708,7 +850,10 @@
         },
         {
           "key": "tenant_id",
-          "label": { "en": "Tenant ID", "zh": "Tenant ID" },
+          "label": {
+            "en": "Tenant ID",
+            "zh": "Tenant ID"
+          },
           "required": false,
           "help": {
             "en": "Required when a platform-level API Key must target a workspace",
@@ -717,7 +862,10 @@
         },
         {
           "key": "knowledge_base_ids",
-          "label": { "en": "Default knowledge-base IDs", "zh": "默认知识库 ID" },
+          "label": {
+            "en": "Default knowledge-base IDs",
+            "zh": "默认知识库 ID"
+          },
           "field_type": "tags",
           "required": false,
           "placeholder": "kb-123, kb-456",
@@ -730,7 +878,10 @@
     },
     {
       "kind": "dify",
-      "name": { "en": "Dify", "zh": "Dify" },
+      "name": {
+        "en": "Dify",
+        "zh": "Dify"
+      },
       "description": {
         "en": "Connect the MCP endpoint of a published Dify app or workflow",
         "zh": "连接 Dify 已发布应用或工作流的 MCP 服务"
@@ -749,7 +900,10 @@
       "credential_fields": [
         {
           "key": "mcp_url",
-          "label": { "en": "MCP Server URL", "zh": "MCP Server URL" },
+          "label": {
+            "en": "MCP Server URL",
+            "zh": "MCP Server URL"
+          },
           "field_type": "url",
           "placeholder": "https://dify.example.com/mcp/server/<server_code>/mcp",
           "help": {
