@@ -152,6 +152,7 @@ interface EditFormValues {
   backend_choice: string;
   composite_default: string;
   root_dir?: string;
+  allow_host_paths?: boolean;
   max_iters?: number;
   max_input_length?: number;
   temperature?: number;
@@ -331,6 +332,7 @@ function EditAgentDrawerBody({
           backend_choice: parsedBackend.backendChoice,
           composite_default: parsedBackend.compositeDefault,
           root_dir: parsedBackend.rootDir,
+          allow_host_paths: parsedBackend.allowHostPaths,
           ...readAgentRuntimeFormValues(ag),
           enable_trajectory: cfg.enable_trajectory !== false,
           knowledge_base_ids: Array.isArray(ag.knowledge_base_ids)
@@ -453,6 +455,7 @@ function EditAgentDrawerBody({
         values.composite_default ?? DEFAULT_BACKEND,
         pathMappings,
         values.root_dir,
+        values.allow_host_paths === true,
       );
 
       const nextColor = isCuratedPalette(colorPalette)
@@ -939,7 +942,6 @@ function EditAgentDrawerBody({
                 backendChoice={backendChoice}
                 pathMappings={pathMappings}
                 rootDirMode="edit"
-                disabled
                 skipHostFilesystem={remote}
                 onAddPathMapping={addPathMapping}
                 onRemovePathMapping={removePathMapping}

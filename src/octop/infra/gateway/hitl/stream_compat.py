@@ -69,8 +69,15 @@ def install_harness_hitl_compat() -> None:
 
     original = LangGraphProtocol._project_chunk
 
-    def _project_chunk(self: Any, chunk: Any, splitter: Any) -> list[dict[str, Any]]:
-        events = original(self, chunk, splitter)
+    def _project_chunk(
+        self: Any,
+        chunk: Any,
+        splitter: Any,
+        history_ids: Any = frozenset(),
+    ) -> list[dict[str, Any]]:
+        # ``history_ids`` carries the ids of already-checkpointed messages so the
+        # harness can drop re-delivered history; forward it verbatim.
+        events = original(self, chunk, splitter, history_ids)
         if isinstance(chunk, dict):
             events = merge_hitl_projection(events, chunk.get("interrupts"))
         return events

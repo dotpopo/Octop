@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Form, Input, Select } from "antd";
+import { Form, Input, Select, Switch } from "antd";
 import RootDirSelect from "./RootDirSelect";
 import { MinusCircle } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -56,6 +56,12 @@ export default function AgentBackendFields({
   const watchedCompositeDefault = Form.useWatch("composite_default", form) as
     | string
     | undefined;
+  // In composite mode the workspace root lives on the default sub-backend, so
+  // the same root_dir picker applies to it.
+  const rootDirBackend =
+    backendChoice === "composite"
+      ? (watchedCompositeDefault ?? DEFAULT_BACKEND)
+      : backendChoice;
 
   useEffect(() => {
     if (skipHostFilesystem) {
@@ -201,7 +207,7 @@ export default function AgentBackendFields({
         </div>
       ) : null}
 
-      {(backendChoice === "local_shell" || backendChoice === "filesystem") && (
+      {(rootDirBackend === "local_shell" || rootDirBackend === "filesystem") && (
         <>
           <Form.Item
             name="root_dir"
@@ -213,22 +219,32 @@ export default function AgentBackendFields({
                 : undefined
             }
           >
-            <RootDirSelect
-              treeRoots={treeRoots}
-              disabled={disabled || rootDirMode === "edit"}
-            />
+            <RootDirSelect treeRoots={treeRoots} disabled={disabled} />
           </Form.Item>
           <div style={{ margin: "-8px 0 12px" }}>
             {rootDirMode === "edit" ? (
-              <p
-                style={{
-                  fontSize: 12,
-                  color: "var(--fn-text-tertiary)",
-                  margin: 0,
-                }}
-              >
-                {t("experts.backendRootDirImmutableHint")}
-              </p>
+              <>
+                <p
+                  style={{
+                    fontSize: 12,
+                    color: "var(--fn-text-tertiary)",
+                    margin: 0,
+                  }}
+                >
+                  {t("experts.backendRootDirEditHint")}
+                </p>
+                <p
+                  style={{
+                    fontSize: 12,
+                    color: "var(--fn-text-tertiary)",
+                    margin: "4px 0 0",
+                  }}
+                >
+                  {fsDefaults?.jail_enforced
+                    ? t("experts.backendRootDirJailHint")
+                    : t("experts.backendRootDirPathLimitHint")}
+                </p>
+              </>
             ) : (
               <>
                 <p
@@ -256,6 +272,24 @@ export default function AgentBackendFields({
               </>
             )}
           </div>
+
+          <Form.Item
+            name="allow_host_paths"
+            label={t("experts.allowHostPaths")}
+            valuePropName="checked"
+            style={{ marginTop: 4 }}
+          >
+            <Switch disabled={disabled} />
+          </Form.Item>
+          <p
+            style={{
+              fontSize: 12,
+              color: "var(--fn-text-tertiary)",
+              margin: "-8px 0 12px",
+            }}
+          >
+            {t("experts.allowHostPathsHint")}
+          </p>
         </>
       )}
 

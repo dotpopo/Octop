@@ -56,6 +56,7 @@ export function isNamedBackend(ref: string): ref is `named:${string}` {
 export function backendRefToSpec(
   ref: string,
   rootDir?: string,
+  allowHostPaths = false,
 ): Record<string, unknown> {
   if (isNamedBackend(ref)) {
     return { type: "named", name: ref.slice("named:".length) };
@@ -64,7 +65,13 @@ export function backendRefToSpec(
     return { type: LEGACY_STATE_BACKEND };
   }
   if (ref === "local_shell" || ref === "filesystem") {
-    return { type: ref, virtual_mode: true, root_dir: rootDir ?? "/" };
+    // ``virtual_mode: true`` jails the agent to root_dir; false lets absolute
+    // host paths through. Default stays jailed.
+    return {
+      type: ref,
+      virtual_mode: !allowHostPaths,
+      root_dir: rootDir ?? "/",
+    };
   }
   return { type: ref, virtual_mode: true };
 }
@@ -284,20 +291,28 @@ export function buildBackendSpec(
   compositeDefault: string,
   pathMappings: PathMapping[],
   rootDir?: string,
+  allowHostPaths = false,
 ): Record<string, unknown> {
   if (choice === "composite") {
     const routes: Record<string, unknown> = {};
     for (const mapping of pathMappings) {
       if (!isValidCompositePath(mapping.path) || !mapping.backend) continue;
-      routes[mapping.path.trim()] = backendRefToSpec(mapping.backend);
+      routes[mapping.path.trim()] = backendRefToSpec(
+        mapping.backend,
+        undefined,
+        allowHostPaths,
+      );
     }
     return {
       type: "composite",
-      default: backendRefToSpec(compositeDefault),
+      // The default sub-backend carries the workspace root, so it needs the
+      // form's root_dir. Dropping it silently reset the root to "/" and moved
+      // the agent workspace out from under the expert on the next save.
+      default: backendRefToSpec(compositeDefault, rootDir, allowHostPaths),
       routes,
     };
   }
-  return backendRefToSpec(choice, rootDir);
+  return backendRefToSpec(choice, rootDir, allowHostPaths);
 }
 
 function specToBackendRef(spec: Record<string, unknown>): string {
@@ -320,6 +335,8 @@ export function parseBackendSpec(spec: unknown): {
   compositeDefault: string;
   pathMappings: PathMapping[];
   rootDir: string;
+  /** True when the saved backend runs with ``virtual_mode: false``. */
+  allowHostPaths: boolean;
 } {
   if (!spec || typeof spec !== "object" || Array.isArray(spec)) {
     return {
@@ -327,6 +344,7 @@ export function parseBackendSpec(spec: unknown): {
       compositeDefault: DEFAULT_BACKEND,
       pathMappings: [],
       rootDir: "/",
+      allowHostPaths: false,
     };
   }
   const obj = spec as Record<string, unknown>;
@@ -337,6 +355,7 @@ export function parseBackendSpec(spec: unknown): {
       compositeDefault: DEFAULT_BACKEND,
       pathMappings: [],
       rootDir,
+      allowHostPaths: obj.virtual_mode === false,
     };
   }
   const defaultSpec = obj.default;
@@ -346,6 +365,15 @@ export function parseBackendSpec(spec: unknown): {
     !Array.isArray(defaultSpec)
       ? specToBackendRef(defaultSpec as Record<string, unknown>)
       : DEFAULT_BACKEND;
+  // Round-trip the default sub-backend's root_dir: the form keeps one root_dir
+  // value, and the default mount is where it lives in a composite spec.
+  const compositeRootDir =
+    defaultSpec &&
+    typeof defaultSpec === "object" &&
+    !Array.isArray(defaultSpec) &&
+    typeof (defaultSpec as Record<string, unknown>).root_dir === "string"
+      ? String((defaultSpec as Record<string, unknown>).root_dir)
+      : "/";
   const routes = obj.routes;
   const pathMappings: PathMapping[] = [];
   if (routes && typeof routes === "object" && !Array.isArray(routes)) {
@@ -366,7 +394,13 @@ export function parseBackendSpec(spec: unknown): {
     backendChoice: "composite",
     compositeDefault,
     pathMappings,
-    rootDir: "/",
+    rootDir: compositeRootDir,
+    // The default mount is what the agent actually runs against.
+    allowHostPaths:
+      !!defaultSpec &&
+      typeof defaultSpec === "object" &&
+      !Array.isArray(defaultSpec) &&
+      (defaultSpec as Record<string, unknown>).virtual_mode === false,
   };
 }
 

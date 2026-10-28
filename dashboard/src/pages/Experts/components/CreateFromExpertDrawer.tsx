@@ -236,6 +236,7 @@ export default function CreateFromExpertDrawer({
       backend_choice: string;
       composite_default: string;
       root_dir?: string;
+      allow_host_paths?: boolean;
       skill_package_ids?: string[];
       knowledge_base_ids?: string[];
       mcp_servers?: string[];
@@ -333,6 +334,7 @@ export default function CreateFromExpertDrawer({
       conversation_mode: DEFAULT_CONVERSATION_MODE,
       backend_choice: DEFAULT_BACKEND,
       composite_default: DEFAULT_BACKEND,
+      allow_host_paths: false,
       skill_package_ids: [],
       knowledge_base_ids: [],
       mcp_servers: [],
@@ -446,6 +448,7 @@ export default function CreateFromExpertDrawer({
         values.composite_default ?? DEFAULT_BACKEND,
         pathMappings,
         values.root_dir,
+        values.allow_host_paths === true,
       );
 
       const welcomeText = (stored.welcome_message ?? "").trim();
