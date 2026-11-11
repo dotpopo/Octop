@@ -616,6 +616,21 @@ class AgentManager:
         return self._teams
 
     async def boot(self) -> None:
+        """启动基础设施 + 逐个拉起 agent（阻塞直到全部就绪）。
+
+        定时任务、CLI 这类不需要「先能对外服务」的入口走这个。
+        HTTP 服务用 :meth:`boot_infra` + 后台 :meth:`boot_agents`，
+        这样端口能立刻绑定，agent 一个个亮起来（实测 15 个要 90 秒）。
+        """
+        await self.boot_infra()
+        await self.boot_agents()
+
+    async def boot_infra(self) -> None:
+        """只建 harness 基础设施（provider 配置、团队连线、安全策略）。
+
+        很快（实测 1 秒级），且后面的 gateway / user manager 都依赖它，
+        所以必须同步做完。
+        """
         self._tool_guard_rules.ensure_seeded()
         providers = self._providers.build_harness_configs()
         self._harness_manager = HarnessAgentManager(
@@ -645,10 +660,18 @@ class AgentManager:
             )
             self._harness_manager.set_security_policy(self._security.harness_policy())
 
+    async def boot_agents(self) -> None:
+        """逐个拉起所有未停止的 agent（慢，可以放后台）。
+
+        每个 agent 独立 try/except：一个失败不影响其它，逐个记状态，
+        界面上能看到它们一个个变成 running。
+        """
         rows = self._repos.agent_repo.list_all(include_disabled=False)
-        for row in rows:
+        total = len(rows)
+        for index, row in enumerate(rows, start=1):
             if row.last_state == "stopped":
                 continue
+            logger.info("agent boot %d/%d: %s", index, total, row.agent_id)
             try:
                 await asyncio.wait_for(
                     self._start_agent(row),
@@ -673,6 +696,22 @@ class AgentManager:
                     "failed",
                     error=AGENT_START_TIMEOUT,
                 )
+        logger.info("agent boot finished: %d rows", total)
+
+    def loaded_agent_count(self) -> int:
+        """真正加载到 harness 里的 agent 数。
+
+        agent 现在在后台逐个启动，启动窗口内这个数会小于数据库行数；
+        健康端点用 ``agents_ready`` 暴露它，避免界面显示「15 个都在」但其实
+        还没加载完、点进去报 AGENT_NOT_RUNNING。
+        """
+        manager = self._harness_manager
+        if manager is None:
+            return 0
+        try:
+            return len(manager.list_agents())
+        except Exception:  # noqa: BLE001 - 健康探针不能因为这里抛错而挂
+            return 0
 
     async def shutdown(self) -> None:
         self._reclaim_pending.clear()

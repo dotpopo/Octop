@@ -20,6 +20,28 @@ logger = logging.getLogger(__name__)
 
 _lock = threading.Lock()
 
+# Remote desktop is a live preview, not a print pipeline. Capping the long edge
+# keeps a 2560/4K screen from shipping ~2 MB per frame: at 1600 wide a 2560x1440
+# desktop drops from ~2001 KB to ~284 KB of base64 per frame and encodes faster
+# too. Set OCTOP_DESKTOP_MAX_WIDTH=0 to stream at native resolution.
+_STREAM_MAX_WIDTH = int(os.environ.get("OCTOP_DESKTOP_MAX_WIDTH", "1600") or "1600")
+
+
+def _fit_for_stream(img: Any) -> Any:
+    """Downscale a captured frame to the streaming width cap."""
+    if _STREAM_MAX_WIDTH <= 0 or img.width <= _STREAM_MAX_WIDTH:
+        return img
+    from PIL import Image  # noqa: PLC0415 - only needed when actually resizing
+
+    ratio = _STREAM_MAX_WIDTH / img.width
+    height = max(1, round(img.height * ratio))
+    # NEAREST costs ~2ms on a 1080p frame where BILINEAR costs ~31ms, and the
+    # frame budget matters more than a smooth gradient in a live preview. Only
+    # fall back to BILINEAR when the shrink is deep enough that NEAREST would
+    # alias text (4K down to 1600 and beyond).
+    resample = Image.NEAREST if ratio >= 0.7 else Image.BILINEAR
+    return img.resize((_STREAM_MAX_WIDTH, height), resample)
+
 
 def display_str(display: str | None) -> str:
     return display or os.environ.get("DISPLAY") or ":0"
@@ -147,10 +169,14 @@ class ScreenCapture:
                     idx = 1 if len(monitors) > 1 else 0
                 shot = sct.grab(monitors[idx])
                 img = Image.frombytes("RGB", shot.size, shot.bgra, "raw", "BGRX")
+                img = _fit_for_stream(img)
                 buf = io.BytesIO()
-                img.save(buf, format="JPEG", quality=quality, optimize=True)
+                # ``optimize=True`` costs ~2.4x the encode time for ~11% fewer
+                # bytes. For a realtime stream that trade is wrong: the frame
+                # budget matters more than the last few kilobytes.
+                img.save(buf, format="JPEG", quality=quality)
                 data = base64.b64encode(buf.getvalue()).decode("ascii")
-                return CaptureFrame(jpeg_b64=data, width=shot.width, height=shot.height)
+                return CaptureFrame(jpeg_b64=data, width=img.width, height=img.height)
             except Exception:
                 self.close()
                 return None
@@ -169,6 +195,7 @@ class ScreenCapture:
                 display,
                 "-window",
                 "root",
+                *(["-resize", f"{_STREAM_MAX_WIDTH}x>"] if _STREAM_MAX_WIDTH > 0 else []),
                 "-quality",
                 str(quality),
                 "jpg:-",
@@ -198,7 +225,7 @@ class ScreenCapture:
             data = base64.b64encode(stdout).decode("ascii")
             return CaptureFrame(jpeg_b64=data, width=width, height=height)
         buf = io.BytesIO()
-        img.save(buf, format="JPEG", quality=quality, optimize=True)
+        img.save(buf, format="JPEG", quality=quality)
         data = base64.b64encode(buf.getvalue()).decode("ascii")
         return CaptureFrame(jpeg_b64=data, width=width, height=height)
 

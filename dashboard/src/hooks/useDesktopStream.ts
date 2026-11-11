@@ -27,7 +27,18 @@ export interface DesktopActionResult {
 }
 
 interface DesktopStreamCallbacks {
-  onFrame: (base64Data: string, width: number, height: number) => void;
+  /**
+   * @param width/height size of the delivered frame, which may be scaled down
+   * @param screenWidth/screenHeight the real monitor size, used to map pointer
+   * coordinates back onto the physical screen
+   */
+  onFrame: (
+    base64Data: string,
+    width: number,
+    height: number,
+    screenWidth: number,
+    screenHeight: number,
+  ) => void;
   onStatusChange?: (status: DesktopStreamState) => void;
   onError?: (error: DesktopStreamError) => void;
   onActionResult?: (result: DesktopActionResult) => void;
@@ -147,6 +158,8 @@ export function useDesktopStream() {
               details?: Record<string, unknown>;
               width?: number;
               height?: number;
+              screen_width?: number;
+              screen_height?: number;
               action?: string;
               ok?: boolean;
             };
@@ -156,6 +169,8 @@ export function useDesktopStream() {
                 msg.data,
                 msg.width ?? 0,
                 msg.height ?? 0,
+                msg.screen_width ?? 0,
+                msg.screen_height ?? 0,
               );
               if (statusRef.current !== "streaming") {
                 updateStatus("streaming");

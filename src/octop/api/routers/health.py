@@ -19,10 +19,18 @@ async def health(server: Any = Depends(get_server)) -> dict[str, Any]:
     agents = (
         len(server.app_runtime.agent_registry.list_rows()) if server.app_runtime is not None else 0
     )
+    # agent 在后台逐个启动：agents_running 是数据库行数（含还没加载的），
+    # agents_ready 才是真正能接请求的数量。两者在启动窗口内会不同。
+    ready = (
+        server.app_runtime.agent_registry.loaded_agent_count()
+        if server.app_runtime is not None
+        else 0
+    )
     return {
         "ok": True,
         "started_at": server._started_at,
         "db": bound,
         "users_loaded": users,
         "agents_running": agents,
+        "agents_ready": ready,
     }

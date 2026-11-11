@@ -333,13 +333,23 @@ export default function DesktopPanel({
 
   const streamCallbacks = useCallback(
     () => ({
-      onFrame: (data: string, width: number, height: number) => {
+      onFrame: (
+        data: string,
+        width: number,
+        height: number,
+        screenWidth: number,
+        screenHeight: number,
+      ) => {
         setFrameReady(true);
-        if (width > 0 && height > 0) {
+        // The frame may be scaled down for streaming; pointer mapping needs the
+        // real monitor size, not the frame size.
+        const realWidth = screenWidth > 0 ? screenWidth : width;
+        const realHeight = screenHeight > 0 ? screenHeight : height;
+        if (realWidth > 0 && realHeight > 0) {
           const prev = screenSizeRef.current;
-          if (prev.width !== width || prev.height !== height) {
-            screenSizeRef.current = { width, height };
-            setScreenSize({ width, height });
+          if (prev.width !== realWidth || prev.height !== realHeight) {
+            screenSizeRef.current = { width: realWidth, height: realHeight };
+            setScreenSize({ width: realWidth, height: realHeight });
           }
         }
         paintBase64JpegToCanvas(canvasRef.current, data);

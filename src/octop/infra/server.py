@@ -328,6 +328,8 @@ class OctopServer:
         self.wizard_tokens = WizardTokenStore(ttl_seconds=300)
         self._started = False
         self._started_at: int | None = None
+        # agent 在后台逐个启动，见 _boot_agents_background
+        self._agent_boot_task: asyncio.Task[None] | None = None
         self._sso_service: SsoService | None = None
         self._ldap_service: LdapAuthService | None = None
         self._ldap_bind_throttle: LdapBindThrottle | None = None
@@ -600,13 +602,19 @@ class OctopServer:
         )
         registry.set_proactive_scheduler(proactive_scheduler)
 
-        await registry.boot()
+        # 基础设施同步做完（1 秒级），agent 逐个在后台起（实测 15 个约 90 秒）。
+        # 这样端口立刻能绑、界面立刻能打开，agent 一个个变成 running，
+        # 而不是干等一分半什么都看不到。
+        await registry.boot_infra()
         registry.schedule_idle_reclaim_sweep()
         await gateway.refresh_media_backends()
 
         user_mgr = UserManager(self.services)
         await user_mgr.boot()
-        await proactive_scheduler.start_all()
+        self._agent_boot_task = asyncio.create_task(
+            self._boot_agents_background(registry, proactive_scheduler),
+            name="octop-agent-boot",
+        )
 
         from octop.infra.auth.tokens import sign_token
         from octop.infra.bridge.manager import BridgeManager, public_base_url_from_config
@@ -753,9 +761,39 @@ class OctopServer:
                 file_path,
             )
 
+    async def _boot_agents_background(
+        self, registry: Any, proactive_scheduler: Any
+    ) -> None:
+        """后台把 agent 一个个拉起来，然后启动主动关怀调度。
+
+        放在后台是为了让 HTTP 端口先可用：agent 初始化失败不应该连带
+        把整个服务拖死，所以这里全吞异常、只记日志。
+        """
+        try:
+            await registry.boot_agents()
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001 - 单个 agent 的问题不该拖垮服务
+            logger.exception("agent boot failed; server keeps serving")
+            return
+
+        try:
+            await proactive_scheduler.start_all()
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001
+            logger.exception("proactive scheduler start failed")
+
     async def stop(self) -> None:
         if not self._started:
             return
+        # 先停后台启动任务，避免停机时还在拉 agent
+        boot_task = self._agent_boot_task
+        self._agent_boot_task = None
+        if boot_task is not None and not boot_task.done():
+            boot_task.cancel()
+            with suppress(asyncio.CancelledError):
+                await boot_task
         try:
             from octop.infra.connectors.gateway import agently_auth
 

@@ -155,8 +155,19 @@ class KnowledgeService:
     def list_visible_bases(
         self, *, actor_user_id: int, is_admin: bool = False
     ) -> list[KnowledgeBaseRow]:
-        if is_admin:
-            return cast(list[KnowledgeBaseRow], self._repo.list_all())
+        """List the bases *actor_user_id* is allowed to see.
+
+        Admins used to get ``list_all()``, which handed every account a full
+        listing regardless of the per-base visibility. In a deployment where
+        everyone holds the admin role that made "owner only" meaningless: a
+        private base showed up in every other user's list. The listing now
+        follows one rule for everyone (own bases, plus shared ones the actor is
+        granted), and admins keep their read-by-id override in
+        :meth:`get_readable_base`.
+
+        ``is_admin`` is kept for call-site compatibility and no longer widens
+        the listing.
+        """
         return cast(list[KnowledgeBaseRow], self._repo.list_visible(actor_user_id))
 
     def update_base(

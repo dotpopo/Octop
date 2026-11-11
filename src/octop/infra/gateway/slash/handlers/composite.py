@@ -90,12 +90,24 @@ async def cmd_compact(
         await sink.text(tr("compact.unavailable", lang))
         return
 
-    # Prefer the model selected in the chat composer for this turn, then a
-    # sticky thread /model override, then settings active / first usable model.
+    # Model preference, in order:
+    #   1. the composer model of this turn (ctx.model_ref)
+    #   2. a sticky thread /model override
+    #   3. the agent's own default model — the one chat actually runs on
+    #      (bound at graph compile time as the seed model)
+    #   4. the auto-route fallback
+    # Step 3 matters: resolve_fallback_model_ref() returns the first healthy
+    # auto-route candidate, which can belong to a completely different
+    # provider. Seen in the wild: chat ran on mimo while /compact resolved to
+    # the Codex bridge and died with "The 'gpt-5.4' model is not supported
+    # when using Codex with a ChatGPT account."
     override = d.get_thread_model_override(ctx, tid)
     if not isinstance(override, str) or not override.strip():
         override = None
-    model_ref = ctx.model_ref or override or ctx.agent_manager.resolve_fallback_model_ref()
+    seed_ref = getattr(harness, "_seed_model_ref", None)
+    if not isinstance(seed_ref, str) or not seed_ref.strip():
+        seed_ref = None
+    model_ref = ctx.model_ref or override or seed_ref or ctx.agent_manager.resolve_fallback_model_ref()
     try:
         result = await compact(tid, model=model_ref)
     except Exception:
@@ -116,8 +128,13 @@ async def cmd_compact(
             logger.warning("compact unavailable thread=%s err=%s", tid, err)
             await sink.text(tr("compact.unavailable", lang))
         else:
+            # Surface the real reason in chat: the operator's log file may not
+            # be reachable, and "check the logs" alone makes /compact
+            # undiagnosable. (str.format does not re-parse substituted values,
+            # so braces in the error text are safe to pass through.)
+            detail = (str(err) if err else "").strip() or reason or "unknown"
             logger.warning("compact failed thread=%s reason=%s err=%s", tid, reason, err)
-            await sink.text(tr("compact.failed", lang))
+            await sink.text(tr("compact.failed", lang, detail=detail[:400]))
         return
 
     count = int(getattr(result, "summarized_count", 0) or 0)

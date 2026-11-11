@@ -38,15 +38,21 @@ router = APIRouter()
 _DEFAULT_FPS = 10
 _MIN_QUALITY = 30
 _MAX_QUALITY = 95
+# Streaming does not need print quality. The dashboard sends 80 regardless of
+# the screen content, and above ~70 the extra bytes buy nothing on a live view
+# while costing encode time and bandwidth on every frame.
+_STREAM_QUALITY_CAP = int(os.environ.get("OCTOP_DESKTOP_MAX_QUALITY", "70") or "70")
 _MIN_FPS = 1.0
 _MAX_FPS = 30.0
+# Upper bound for the adaptive frame interval (see _stream_loop).
+_MAX_FRAME_INTERVAL_S = 2.0
 _CAPTURE_TIMEOUT_S = 5.0
 _INPUT_TIMEOUT_S = 3.0
 _START_TIMEOUT_S = 15.0
 
 
 def _clamp_stream_params(quality: int, max_fps: float) -> tuple[int, float]:
-    q = max(_MIN_QUALITY, min(_MAX_QUALITY, quality))
+    q = max(_MIN_QUALITY, min(_MAX_QUALITY, min(_STREAM_QUALITY_CAP, quality)))
     fps = max(_MIN_FPS, min(_MAX_FPS, max_fps))
     return q, fps
 
@@ -105,6 +111,7 @@ async def _stream_loop(
     quality: int,
     max_fps: float,
     frame_dims: list[int],
+    screen_dims: list[int],
     locale: str,
 ) -> None:
     loop = asyncio.get_running_loop()
@@ -113,8 +120,24 @@ async def _stream_loop(
         session.capture.list_monitors,
     )
     await _send_json(ws, {"type": "display", "monitors": monitors})
+    # Remember the real monitor size. Frames may be scaled for streaming, and
+    # pointer mapping has to be done against the physical screen.
+    for mon in monitors:
+        if int(mon.get("id", -1)) == int(session.monitor):
+            screen_dims[0] = int(mon.get("width") or 0)
+            screen_dims[1] = int(mon.get("height") or 0)
+            break
+    if not screen_dims[0] and monitors:
+        screen_dims[0] = int(monitors[0].get("width") or 0)
+        screen_dims[1] = int(monitors[0].get("height") or 0)
 
     interval = 1.0 / max(max_fps, 1.0)
+    # Adaptive pacing. Sending a frame can take longer than the frame interval
+    # on a slow link; the old loop ignored that and just queued the next frame
+    # behind it. The queue is what makes the picture drift seconds behind the
+    # pointer, and a backed-up socket is what eventually drops the connection.
+    send_interval = interval
+    last_data: str | None = None
     miss_streak = 0
     while ws.application_state == WebSocketState.CONNECTED:
         loop_start = loop.time()
@@ -123,7 +146,24 @@ async def _stream_loop(
             miss_streak = 0
             frame_dims[0] = int(payload["width"])
             frame_dims[1] = int(payload["height"])
-            await _send_json(ws, payload)
+            # A static screen encodes to byte-identical JPEGs, so the cheapest
+            # way to skip it is to compare the encoded frame. Sending the same
+            # picture ten times a second is pure latency and bandwidth for
+            # nothing.
+            data = str(payload["data"])
+            if data != last_data:
+                last_data = data
+                # Tell the client the real screen size alongside the scaled
+                # frame size, so it can map pointer coordinates correctly.
+                payload["screen_width"] = screen_dims[0]
+                payload["screen_height"] = screen_dims[1]
+                send_start = loop.time()
+                await _send_json(ws, payload)
+                send_cost = loop.time() - send_start
+                if send_cost > interval:
+                    send_interval = min(_MAX_FRAME_INTERVAL_S, send_cost * 1.2)
+                else:
+                    send_interval = max(interval, send_interval * 0.9)
         else:
             miss_streak += 1
             if miss_streak == 1:
@@ -140,7 +180,7 @@ async def _stream_loop(
                 )
                 break
         elapsed = loop.time() - loop_start
-        await asyncio.sleep(max(0.0, interval - elapsed))
+        await asyncio.sleep(max(0.0, send_interval - elapsed))
 
 
 async def _handle_input(
@@ -150,6 +190,8 @@ async def _handle_input(
     *,
     frame_width: int,
     frame_height: int,
+    screen_width: int = 0,
+    screen_height: int = 0,
 ) -> None:
     t = msg.get("type")
     if t == "desktop_action":
@@ -182,8 +224,11 @@ async def _handle_input(
     raw_y = float(msg.get("y") or 0)
     cw = int(msg.get("canvas_width") or frame_width or 0)
     ch = int(msg.get("canvas_height") or frame_height or 0)
-    sw = int(msg.get("screen_width") or frame_width or 0)
-    sh = int(msg.get("screen_height") or frame_height or 0)
+    # The stream may be scaled down, so the client reports the *frame* size as
+    # screen_width. Pointer mapping has to use the real monitor size or every
+    # click lands off-target; the server knows it, so the server wins.
+    sw = int(screen_width or 0) or int(msg.get("screen_width") or frame_width or 0)
+    sh = int(screen_height or 0) or int(msg.get("screen_height") or frame_height or 0)
     x, y = canvas_to_screen(
         raw_x,
         raw_y,
@@ -249,6 +294,7 @@ async def desktop_stream_ws(
     session: DesktopSession | None = None
     stream_task: asyncio.Task[None] | None = None
     frame_dims = [0, 0]
+    screen_dims = [0, 0]
     user_id = ""
     replaced = False
 
@@ -330,6 +376,7 @@ async def desktop_stream_ws(
                 quality=quality,
                 max_fps=max_fps,
                 frame_dims=frame_dims,
+                screen_dims=screen_dims,
                 locale=locale,
             )
         )
@@ -353,6 +400,8 @@ async def desktop_stream_ws(
                         msg,
                         frame_width=frame_dims[0],
                         frame_height=frame_dims[1],
+                        screen_width=screen_dims[0],
+                        screen_height=screen_dims[1],
                     )
                 except Exception:
                     logger.exception("desktop input failed")

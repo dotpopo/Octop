@@ -129,7 +129,7 @@
       "nothing": "Nothing to compact on thread `{short}` (too short or already compact).",
       "no_thread": "No active thread.",
       "unavailable": "Compact unavailable (agent not ready or octop-harness too old).",
-      "failed": "Compact failed; check logs and retry.",
+      "failed": "Compaction failed: {detail}\n(Fix it and retry /compact)",
       "archived": " ({count} messages archived as {short})"
     },
     "agent": {
