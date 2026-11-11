@@ -97,6 +97,7 @@ import ChatTitleBar from "./components/ChatTitleBar";
 import TeamChatBadge from "./components/TeamChatBadge";
 import RemoteExpertHint from "./components/RemoteExpertHint";
 import ChatComposerChrome from "./components/ChatComposerChrome";
+import GoalBar from "./components/GoalBar";
 import AskQuestionCard from "./components/AskQuestionCard";
 import {
   findAutoResumableApproval,
@@ -1752,6 +1753,7 @@ function ChatPageInner() {
                 </div>
               )}
 
+            <GoalBar agentId={resolvedAgentId} threadId={activeThreadId} />
             <ChatComposerChrome sessionUsageLabel={sessionUsageLabel} />
             {pendingAsk ? (
               <div className={styles.askQuestionDock}>

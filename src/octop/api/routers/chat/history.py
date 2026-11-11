@@ -50,6 +50,24 @@ def _hitl_policy_payload(row: Any) -> dict[str, Any]:
     return parse_hitl_session_policy(getattr(row, "hitl_policy", None)).to_dict()
 
 
+def _goal_payload(row: Any) -> dict[str, Any] | None:
+    """Expose the active session goal to the dashboard (schema v26 columns)."""
+    objective = getattr(row, "goal_objective", None)
+    phase = getattr(row, "goal_phase", None)
+    if not objective or not phase:
+        return None
+    return {
+        "objective": str(objective),
+        "phase": str(phase),
+        "rounds": int(getattr(row, "goal_rounds", 0) or 0),
+        "max_rounds": int(getattr(row, "goal_max_rounds", 20) or 20),
+        "revision": int(getattr(row, "goal_revision", 0) or 0),
+        "updated_at": int(getattr(row, "goal_updated_at", 0) or 0),
+        "remaining": str(getattr(row, "goal_remaining", "") or ""),
+        "last_reason": str(getattr(row, "goal_last_reason", "") or ""),
+    }
+
+
 def _history_migration_payload(server: Any, *, agent_id: str, user_id: int) -> dict[str, Any]:
     repo = server.services.thread_message_repo
     summary = repo.migration_summary(
@@ -173,6 +191,7 @@ async def list_threads(
             "conversation_mode": r.conversation_mode or "craft",
             "pending_plan_path": r.pending_plan_path,
             "hitl_policy": _hitl_policy_payload(r),
+            "goal": _goal_payload(r),
             "turn_active": hub.is_turn_active(r.thread_id),
             "awaiting_user": r.thread_id in awaiting_ids,
             **thread_artifacts_payload(
@@ -468,6 +487,7 @@ async def get_thread_history(
         "conversation_mode": row.conversation_mode or "craft",
         "pending_plan_path": row.pending_plan_path,
         "hitl_policy": _hitl_policy_payload(row),
+        "goal": _goal_payload(row),
     }
 
 
@@ -645,6 +665,7 @@ async def patch_thread(
             "conversation_mode": row.conversation_mode or "craft",
             "pending_plan_path": row.pending_plan_path,
             "hitl_policy": _hitl_policy_payload(row),
+            "goal": _goal_payload(row),
         }
     registry = server.app_runtime.gateway.thread_registry
     if body.title is not None:

@@ -47,6 +47,14 @@ class ThreadRow:
     conversation_mode: str | None = None
     pending_plan_path: str | None = None
     hitl_policy: str | None = None
+    goal_objective: str | None = None
+    goal_phase: str | None = None
+    goal_rounds: int = 0
+    goal_max_rounds: int = 20
+    goal_revision: int = 0
+    goal_updated_at: int | None = None
+    goal_remaining: str | None = None
+    goal_last_reason: str | None = None
 
     @classmethod
     def from_row(cls, r: DbRow) -> ThreadRow:
@@ -66,6 +74,23 @@ class ThreadRow:
             hitl_policy = r["hitl_policy"]
         except (KeyError, IndexError):
             hitl_policy = None
+        # Goal columns were added in schema v26. Older rows (or a not-yet-migrated
+        # database) simply have no goal attached.
+        goal: dict[str, object] = {}
+        for column in (
+            "goal_objective",
+            "goal_phase",
+            "goal_rounds",
+            "goal_max_rounds",
+            "goal_revision",
+            "goal_updated_at",
+            "goal_remaining",
+            "goal_last_reason",
+        ):
+            try:
+                goal[column] = r[column]
+            except (KeyError, IndexError):
+                goal[column] = None
         return cls(
             id=r["id"],
             thread_id=r["thread_id"],
@@ -84,6 +109,14 @@ class ThreadRow:
             conversation_mode=str(conversation_mode) if conversation_mode else None,
             pending_plan_path=str(pending_plan_path) if pending_plan_path else None,
             hitl_policy=str(hitl_policy) if hitl_policy else None,
+            goal_objective=str(goal["goal_objective"]) if goal["goal_objective"] else None,
+            goal_phase=str(goal["goal_phase"]) if goal["goal_phase"] else None,
+            goal_rounds=int(goal["goal_rounds"] or 0),
+            goal_max_rounds=int(goal["goal_max_rounds"] or 20),
+            goal_revision=int(goal["goal_revision"] or 0),
+            goal_updated_at=int(goal["goal_updated_at"]) if goal["goal_updated_at"] else None,
+            goal_remaining=str(goal["goal_remaining"]) if goal["goal_remaining"] else None,
+            goal_last_reason=str(goal["goal_last_reason"]) if goal["goal_last_reason"] else None,
         )
 
 
@@ -293,6 +326,14 @@ class ThreadRepo:
         conversation_mode: str | None | object = ...,
         pending_plan_path: str | None | object = ...,
         hitl_policy: str | None | object = ...,
+        goal_objective: str | None | object = ...,
+        goal_phase: str | None | object = ...,
+        goal_rounds: int | None | object = ...,
+        goal_max_rounds: int | None | object = ...,
+        goal_revision: int | None | object = ...,
+        goal_updated_at: int | None | object = ...,
+        goal_remaining: str | None | object = ...,
+        goal_last_reason: str | None | object = ...,
     ) -> None:
         fields: list[str] = []
         params: list[object] = []
@@ -303,6 +344,14 @@ class ThreadRepo:
             ("conversation_mode", conversation_mode),
             ("pending_plan_path", pending_plan_path),
             ("hitl_policy", hitl_policy),
+            ("goal_objective", goal_objective),
+            ("goal_phase", goal_phase),
+            ("goal_rounds", goal_rounds),
+            ("goal_max_rounds", goal_max_rounds),
+            ("goal_revision", goal_revision),
+            ("goal_updated_at", goal_updated_at),
+            ("goal_remaining", goal_remaining),
+            ("goal_last_reason", goal_last_reason),
         ):
             if value is ...:
                 continue
@@ -316,6 +365,35 @@ class ThreadRepo:
                 f"UPDATE threads SET {', '.join(fields)} WHERE thread_id = ?",
                 params,
             )
+
+    def bump_goal_round(
+        self,
+        thread_id: str,
+        *,
+        expected_revision: int,
+        now: int,
+        remaining: str,
+        reason: str,
+    ) -> bool:
+        """Atomically claim the next goal round.
+
+        The revision predicate makes concurrent continuations safe: exactly one
+        writer wins, the others see rowcount=0 and stop. The budget check lives
+        in SQL too, so it cannot be raced past the limit.
+        """
+        with self._db.transaction() as conn:
+            cursor = conn.execute(
+                "UPDATE threads SET "
+                "goal_rounds = goal_rounds + 1, "
+                "goal_revision = goal_revision + 1, "
+                "goal_updated_at = ?, "
+                "goal_remaining = ?, "
+                "goal_last_reason = ? "
+                "WHERE thread_id = ? AND goal_phase = 'active' "
+                "AND goal_revision = ? AND goal_rounds < goal_max_rounds",
+                (now, remaining, reason, thread_id, expected_revision),
+            )
+            return int(getattr(cursor, "rowcount", 0) or 0) == 1
 
     def touch_last_active(self, thread_id: str) -> None:
         with self._db.transaction() as conn:

@@ -59,6 +59,7 @@ export interface OctopThread {
   conversation_mode?: "ask" | "plan" | "craft" | null;
   pending_plan_path?: string | null;
   hitl_policy?: HitlSessionPolicy | null;
+  goal?: GoalState | null;
   /** Legacy path list (compat). Prefer ``artifact_refs`` when present. */
   artifacts?: Array<string | ThreadArtifact>;
   /** Structured refs with producer ``agent_id``. */
@@ -90,6 +91,7 @@ export interface OctopThreadHistory {
   conversation_mode?: "ask" | "plan" | "craft" | null;
   pending_plan_path?: string | null;
   hitl_policy?: HitlSessionPolicy | null;
+  goal?: GoalState | null;
   has_more?: boolean;
   limit?: number;
   offset?: number;
@@ -112,6 +114,18 @@ export interface OctopThreadHistory {
 export interface ThreadDeleteResult {
   compacted?: boolean;
   scheduled?: boolean;
+}
+
+/** Session goal state, mirrored from the backend {@code GoalState.as_dict()}. */
+export interface GoalState {
+  objective: string;
+  phase: "active" | "paused" | "blocked" | "complete";
+  rounds: number;
+  max_rounds: number;
+  revision: number;
+  updated_at: number;
+  remaining: string;
+  last_reason: string;
 }
 
 export interface OctopThreadPatch {

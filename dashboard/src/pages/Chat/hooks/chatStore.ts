@@ -1553,6 +1553,19 @@ function handleHarnessChunk(
   chunk: HarnessChunk,
   sessionId?: string,
 ): void {
+  // Goal state is not part of the message projection. Relay it to GoalBar
+  // without touching the transcript or the streaming state machine.
+  if ((chunk as { type?: string }).type === "goal.updated") {
+    const frame = chunk as unknown as { thread_id?: string; goal?: unknown };
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent("octop:goal-updated", {
+          detail: { threadId: frame.thread_id ?? null, goal: frame.goal ?? null },
+        }),
+      );
+    }
+    return;
+  }
   const speaker = chunkSpeakerId(chunk, sessionHostAgentId(state, sessionId));
   if (sessionId && (state.isStreaming || speaker)) {
     touchStreamActivity(sessionId);

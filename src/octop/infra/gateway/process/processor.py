@@ -210,6 +210,9 @@ class GlobalProcessor:
         self._usage_repo = usage_repo
         self._thread_message_repo = thread_message_repo
         self._gateway = gateway
+        from octop.infra.agents.goal.driver import GoalTurnDriver  # noqa: PLC0415
+
+        self._goal_driver = GoalTurnDriver(self, thread_registry)
         self._hitl = hitl or HitlChannelCoordinator()
         self._trajectory_service = trajectory_service
         self._history_archive = history_archive
@@ -917,6 +920,36 @@ class GlobalProcessor:
     # -- IM channel entry (MessageEvent stream) --------------------------------
 
     async def __call__(self, msg: InboundMessage) -> AsyncIterator[MessageEvent]:
+        """IM entry point, wrapped so an active goal can drive extra rounds.
+
+        COMPLETED is buffered and emitted only on the final round, so IM channel
+        adapters see exactly one end-of-stream event for the whole goal run.
+        """
+        current = msg
+        while True:
+            completed: MessageEvent | None = None
+            text_parts: list[str] = []
+            failed = False
+            async for ev in self._call_once(current):
+                kind = getattr(ev.type, "value", ev.type)
+                if kind == "completed":
+                    completed = ev
+                    continue
+                if kind == "error":
+                    failed = True
+                if kind in ("message", "delta"):
+                    for part in ev.content:
+                        text = getattr(part, "text", None)
+                        if isinstance(text, str):
+                            text_parts.append(text)
+                yield ev
+            if failed or (nxt := await self._goal_driver.next_message(current, "".join(text_parts))) is None:
+                if completed is not None:
+                    yield completed
+                return
+            current = nxt
+
+    async def _call_once(self, msg: InboundMessage) -> AsyncIterator[MessageEvent]:
         from octop.infra.metrics import METRICS  # noqa: PLC0415
 
         METRICS.inc("messages_total")
@@ -1215,6 +1248,15 @@ class GlobalProcessor:
 
     # -- Raw harness-chunk stream (Dashboard WS, etc.) -------------------------
     # IM channels (DingTalk, Feishu, …) stream via __call__ → MessageEvent instead.
+
+    async def iter_goal_turn_chunks(self, msg: InboundMessage) -> AsyncIterator[dict[str, Any]]:
+        """Run a turn plus any goal-driven continuation rounds.
+
+        Transparent when the thread has no active goal: the original ``done``
+        frame is still emitted and no extra work happens.
+        """
+        async for chunk in self._goal_driver.iter_chunks(msg):
+            yield chunk
 
     async def iter_turn_chunks(self, msg: InboundMessage) -> AsyncIterator[dict[str, Any]]:
         """Run one agent turn and yield harness-native stream chunks.

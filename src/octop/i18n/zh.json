@@ -210,7 +210,28 @@
       "cron_jobs": "定时任务",
       "last_error": "最近错误"
     },
+    "goal": {
+      "empty": "当前会话没有目标。",
+      "usage": "用法：/goal <目标> | status | pause | resume | clear | max <轮数>",
+      "status": "目标 [{phase}] {objective} · 第 {rounds}/{max_rounds} 轮",
+      "remaining": "仍缺少：{text}",
+      "last_reason": "判定说明：{text}",
+      "busy": "当前还有一轮正在运行。用 /goal pause 停止续跑，或等它结束。",
+      "paused": "目标已暂停。用 /goal resume 继续。",
+      "resumed": "目标已恢复。",
+      "already_active": "目标已经是运行状态。",
+      "not_active": "没有可以暂停的目标。",
+      "cleared": "目标已清空。",
+      "created": "目标已设置：{objective}。现在开始执行。",
+      "replaced": "目标已替换为：{objective}。现在开始执行。",
+      "max_usage": "用法：/goal max <1-{cap}>",
+      "max_set": "轮次预算已设为 {value}。"
+    },
     "catalog": {
+      "goal": {
+        "label": "会话目标",
+        "description": "为当前会话设置、暂停、恢复或清空一个持续目标"
+      },
       "categories": {
         "core": "核心命令",
         "session": "会话管理",

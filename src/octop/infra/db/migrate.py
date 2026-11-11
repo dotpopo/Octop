@@ -1676,6 +1676,18 @@ def _ensure_control_blobs_schema(db: DatabasePool) -> None:
         )
 
 
+def _ensure_thread_goal_schema(db: DatabasePool) -> None:
+    """Session goal columns on threads (v26). Idempotent."""
+    _ensure_column(db, "threads", "goal_objective", "TEXT")
+    _ensure_column(db, "threads", "goal_phase", "TEXT")
+    _ensure_column(db, "threads", "goal_rounds", "INTEGER NOT NULL DEFAULT 0")
+    _ensure_column(db, "threads", "goal_max_rounds", "INTEGER NOT NULL DEFAULT 20")
+    _ensure_column(db, "threads", "goal_revision", "INTEGER NOT NULL DEFAULT 0")
+    _ensure_column(db, "threads", "goal_updated_at", "INTEGER")
+    _ensure_column(db, "threads", "goal_remaining", "TEXT")
+    _ensure_column(db, "threads", "goal_last_reason", "TEXT")
+
+
 def _ensure_user_mfa_schema(db: DatabasePool) -> None:
     """MFA tables + users.mfa_* / password_version columns (v25). Idempotent."""
     if not _table_exists(db, "users"):
@@ -2225,6 +2237,11 @@ def _apply_sqlite_migration(db: DatabasePool, version: int, path: Path) -> None:
     if version == 25:
         _ensure_user_mfa_schema(db)
         _ensure_instance_lease_schema(db)
+        with db.connect() as conn:
+            conn.execute("UPDATE _schema_version SET version = ?", (version,))
+        return
+    if version == 26:
+        _ensure_thread_goal_schema(db)
         with db.connect() as conn:
             conn.execute("UPDATE _schema_version SET version = ?", (version,))
         return

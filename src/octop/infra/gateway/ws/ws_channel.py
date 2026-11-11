@@ -238,7 +238,7 @@ class WebSocketChannel(BaseChannel):
         self._hub.subscribe(thread_id, conn_id)
 
         processor = self._processor
-        if not hasattr(processor, "iter_turn_chunks"):
+        if not hasattr(processor, "iter_goal_turn_chunks"):
             await self._hub.push_to_thread(
                 thread_id,
                 {"type": "error", "message": "processor does not support turn chunk streaming"},
@@ -279,7 +279,7 @@ class WebSocketChannel(BaseChannel):
             while True:
                 saw_tool_result = False
                 preempted = False
-                stream = processor.iter_turn_chunks(current)
+                stream = processor.iter_goal_turn_chunks(current)
                 async for chunk in stream:
                     stall_state["last_chunk_at"] = time.monotonic()
                     chunk_type = str(chunk.get("type") or "") if isinstance(chunk, dict) else ""

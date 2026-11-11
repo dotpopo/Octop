@@ -100,6 +100,13 @@ CATALOG: tuple[SlashCommandSpec, ...] = (
         category="core",
     ),
     SlashCommandSpec(
+        name="goal",
+        usage="/goal [objective] | status | pause | resume | clear | max <n>",
+        icon="Target",
+        tone="amber",
+        category="core",
+    ),
+    SlashCommandSpec(
         name="new",
         aliases=("clear",),
         usage="/new [title]",

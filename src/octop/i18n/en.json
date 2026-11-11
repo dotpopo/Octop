@@ -210,7 +210,28 @@
       "cron_jobs": "cron_jobs",
       "last_error": "last_error"
     },
+    "goal": {
+      "empty": "No active goal for this chat.",
+      "usage": "Usage: /goal <objective> | status | pause | resume | clear | max <n>",
+      "status": "Goal [{phase}] {objective} · round {rounds}/{max_rounds}",
+      "remaining": "Still missing: {text}",
+      "last_reason": "Verifier note: {text}",
+      "busy": "A turn is still running. Use /goal pause to stop round continuation, or wait for it to finish.",
+      "paused": "Goal paused. Use /goal resume to continue.",
+      "resumed": "Goal resumed.",
+      "already_active": "Goal is already active.",
+      "not_active": "No active goal to pause.",
+      "cleared": "Goal cleared.",
+      "created": "Goal set: {objective}. Starting now.",
+      "replaced": "Goal replaced: {objective}. Starting now.",
+      "max_usage": "Usage: /goal max <1-{cap}>",
+      "max_set": "Round budget set to {value}."
+    },
     "catalog": {
+      "goal": {
+        "label": "Session goal",
+        "description": "Set, pause, resume, or clear a persistent goal for this chat"
+      },
       "categories": {
         "core": "Core",
         "session": "Sessions",

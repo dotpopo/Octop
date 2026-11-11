@@ -15,6 +15,17 @@ export interface SlashFallbackMeta {
 
 export const SLASH_FALLBACK_META: SlashFallbackMeta[] = [
   {
+    name: "goal",
+    command: "/goal",
+    aliases: [],
+    usage: "/goal [objective] | status | pause | resume | clear | max <n>",
+    icon: "Target",
+    tone: "amber",
+    category: "core",
+    origins: ["all"],
+    client_action: "none",
+  },
+  {
     name: "status",
     command: "/status",
     aliases: [],

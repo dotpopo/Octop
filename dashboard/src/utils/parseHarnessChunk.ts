@@ -134,6 +134,13 @@ export interface AttachmentChunk {
   agent_id?: string;
 }
 
+/** Session goal state pushed by the backend round driver. */
+export interface GoalUpdatedChunk {
+  type: "goal.updated";
+  thread_id?: string;
+  goal: Record<string, unknown> | null;
+}
+
 export type HarnessChunk =
   | TokenChunk
   | ReasoningChunk
@@ -147,7 +154,8 @@ export type HarnessChunk =
   | ErrorChunk
   | HitlRequiredChunk
   | SlashActionChunk
-  | AttachmentChunk;
+  | AttachmentChunk
+  | GoalUpdatedChunk;
 
 /**
  * Parse one ``data: …`` SSE frame line into a typed chunk.
@@ -319,6 +327,15 @@ export function parseHarnessChunk(line: string): HarnessChunk | null {
         kind: typeof obj.kind === "string" ? obj.kind : undefined,
         filename: typeof obj.filename === "string" ? obj.filename : undefined,
         agent_id: agentId,
+      };
+    case "goal.updated":
+      return {
+        type: "goal.updated",
+        thread_id: typeof obj.thread_id === "string" ? obj.thread_id : undefined,
+        goal:
+          obj.goal && typeof obj.goal === "object" && !Array.isArray(obj.goal)
+            ? (obj.goal as Record<string, unknown>)
+            : null,
       };
     default:
       // Forward-compatible: keep the unrecognized payload around so

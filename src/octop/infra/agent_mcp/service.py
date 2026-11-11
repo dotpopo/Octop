@@ -82,7 +82,7 @@ class AgentMcpGatewayService:
                 "user_is_admin": user.is_admin,
             },
         )
-        chunks = self._gateway.processor.iter_turn_chunks(inbound)
+        chunks = self._gateway.processor.iter_goal_turn_chunks(inbound)
         return await self._collect_result(
             chunks,
             expert_id=row.agent_id,

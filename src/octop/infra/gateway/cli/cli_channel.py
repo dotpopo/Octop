@@ -101,7 +101,7 @@ class CliChannel(BaseChannel):
         subject.metadata = meta
 
         processor = self._processor
-        if not hasattr(processor, "iter_turn_chunks"):
+        if not hasattr(processor, "iter_goal_turn_chunks"):
             await self._hub.push(
                 conn_id,
                 {"type": "error", "message": "processor does not support turn chunk streaming"},
@@ -110,7 +110,7 @@ class CliChannel(BaseChannel):
             return
 
         try:
-            async for chunk in processor.iter_turn_chunks(message):
+            async for chunk in processor.iter_goal_turn_chunks(message):
                 await self._hub.push(conn_id, chunk)
         except Exception as exc:
             logger.exception("cli turn failed")

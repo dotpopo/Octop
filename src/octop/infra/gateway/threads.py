@@ -407,6 +407,14 @@ class ThreadRegistry:
         conversation_mode: str | None | object = ...,
         pending_plan_path: str | None | object = ...,
         hitl_policy: str | None | object = ...,
+        goal_objective: str | None | object = ...,
+        goal_phase: str | None | object = ...,
+        goal_rounds: int | None | object = ...,
+        goal_max_rounds: int | None | object = ...,
+        goal_revision: int | None | object = ...,
+        goal_updated_at: int | None | object = ...,
+        goal_remaining: str | None | object = ...,
+        goal_last_reason: str | None | object = ...,
     ) -> None:
         self._threads.update_composer(
             thread_id,
@@ -416,6 +424,32 @@ class ThreadRegistry:
             conversation_mode=conversation_mode,
             pending_plan_path=pending_plan_path,
             hitl_policy=hitl_policy,
+            goal_objective=goal_objective,
+            goal_phase=goal_phase,
+            goal_rounds=goal_rounds,
+            goal_max_rounds=goal_max_rounds,
+            goal_revision=goal_revision,
+            goal_updated_at=goal_updated_at,
+            goal_remaining=goal_remaining,
+            goal_last_reason=goal_last_reason,
+        )
+
+    def bump_goal_round(
+        self,
+        thread_id: str,
+        *,
+        expected_revision: int,
+        now: int,
+        remaining: str,
+        reason: str,
+    ) -> bool:
+        """Atomically claim the next goal round (see ThreadRepo.bump_goal_round)."""
+        return self._threads.bump_goal_round(
+            thread_id,
+            expected_revision=expected_revision,
+            now=now,
+            remaining=remaining,
+            reason=reason,
         )
 
     def touch_last_active(self, thread_id: str) -> None:
