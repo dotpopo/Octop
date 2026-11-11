@@ -16,6 +16,7 @@ import {
   RefreshCw,
   User,
 } from "lucide-react";
+import cx from "classnames";
 import { api } from "../../api";
 import { browserApi } from "../../api/modules/browser";
 import { bridgeApi } from "../../api/modules/bridge";
@@ -426,11 +427,12 @@ const BrowserWorkspace: React.FC<BrowserWorkspaceProps> = ({
         {hasSession ? (
           <>
             <div className={styles.footerLeft}>
-              <span className={`${styles.statusDot} ${styles[controlOwner]}`} />
+              <span className={cx(styles.statusDot, styles[controlOwner])} />
               <span
-                className={`${styles.controlLabel} ${
-                  controlOwner === "user" ? styles.takeoverActive : ""
-                }`}
+                className={cx(
+                  styles.controlLabel,
+                  controlOwner === "user" && styles.takeoverActive,
+                )}
               >
                 {controlOwner === "agent"
                   ? t("browserWorkspace.agentControl")
@@ -442,9 +444,11 @@ const BrowserWorkspace: React.FC<BrowserWorkspaceProps> = ({
                 </Tag>
               )}
               <Tag
-                className={`${styles.stateTag} ${
-                  isStreaming ? styles.stateTagStreaming : ""
-                } ${controlOwner === "user" ? styles.stateTagTakeover : ""}`}
+                className={cx(
+                  styles.stateTag,
+                  isStreaming && styles.stateTagStreaming,
+                  controlOwner === "user" && styles.stateTagTakeover,
+                )}
               >
                 {streamStatusLabel}
               </Tag>
