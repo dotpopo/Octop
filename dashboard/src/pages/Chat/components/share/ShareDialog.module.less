@@ -1,0 +1,147 @@
+.tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.headRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sectionTitle {
+  font-weight: 600;
+  color: var(--fn-text-primary, rgba(0, 0, 0, 0.88));
+}
+
+.toolRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.candidateList {
+  max-height: 320px;
+  overflow-y: auto;
+  border: 1px solid var(--fn-border, rgba(0, 0, 0, 0.08));
+  border-radius: 8px;
+}
+
+.candidateRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--fn-border, rgba(0, 0, 0, 0.06));
+}
+
+.candidateRow:last-child {
+  border-bottom: none;
+}
+
+.candidatePreview {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fn-text-secondary, rgba(0, 0, 0, 0.65));
+}
+
+.candidateSeq {
+  flex-shrink: 0;
+  color: var(--fn-text-tertiary, rgba(0, 0, 0, 0.45));
+  font-variant-numeric: tabular-nums;
+}
+
+.footerRow {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.fieldLabel {
+  display: block;
+  color: var(--fn-text-secondary, rgba(0, 0, 0, 0.65));
+}
+
+.userSelect {
+  width: 100%;
+}
+
+.switchRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hint {
+  color: var(--fn-text-tertiary, rgba(0, 0, 0, 0.45));
+  font-size: 12px;
+}
+
+.emptyText {
+  padding: 24px 0;
+  text-align: center;
+  color: var(--fn-text-tertiary, rgba(0, 0, 0, 0.45));
+}
+
+.shareList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.shareRow {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--fn-border, rgba(0, 0, 0, 0.08));
+  border-radius: 8px;
+}
+
+.shareRowMain {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.shareOrdinal {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--fn-text-tertiary, rgba(0, 0, 0, 0.45));
+  min-width: 26px;
+}
+
+.shareTitle {
+  font-weight: 600;
+  word-break: break-all;
+}
+
+.shareTime {
+  margin-left: auto;
+  color: var(--fn-text-tertiary, rgba(0, 0, 0, 0.45));
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.shareRowActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}

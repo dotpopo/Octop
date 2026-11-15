@@ -17,6 +17,8 @@ import cx from "classnames";
 import { message as antMessage } from "@/utils/antdMessage";
 import { showConfirmModal } from "../../utils/confirmModal";
 import PlanReadyCard from "./components/PlanReadyCard";
+import { ShareProvider, type ShareController } from "./components/share/ShareProvider";
+import ShareDialog from "./components/share/ShareDialog";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { useHitlEnabled } from "../../hooks/useHitlEnabled";
 import { useCurrentUser } from "../../hooks/useCurrentUser";
@@ -97,7 +99,7 @@ import ChatTitleBar from "./components/ChatTitleBar";
 import TeamChatBadge from "./components/TeamChatBadge";
 import RemoteExpertHint from "./components/RemoteExpertHint";
 import ChatComposerChrome from "./components/ChatComposerChrome";
-import GoalBar from "./components/GoalBar";
+import GoalFloatingPanel from "./components/GoalFloatingPanel";
 import AskQuestionCard from "./components/AskQuestionCard";
 import {
   findAutoResumableApproval,
@@ -961,6 +963,25 @@ function ChatPageInner() {
     [wrappedHandleSend],
   );
 
+  // Goal rail buttons dispatch commands globally. Short control commands run
+  // at once; a bare /goal needs an objective, so prefill instead of sending.
+  useEffect(() => {
+    const onGoalCommand = (event: Event) => {
+      const command = String(
+        (event as CustomEvent<{ command?: string }>).detail?.command || "",
+      ).trim();
+      if (!command) return;
+      if (command === "/goal") {
+        prefillInputRef.current = "/goal ";
+        chatInputRef.current?.setPrefillText("/goal ");
+        return;
+      }
+      wrappedHandleSend(command);
+    };
+    window.addEventListener("octop:goal-command", onGoalCommand);
+    return () => window.removeEventListener("octop:goal-command", onGoalCommand);
+  }, [wrappedHandleSend]);
+
   const handleAcpPermissionSelect = useCallback(
     (permissionMessage: string) => {
       wrappedHandleSend(permissionMessage);
@@ -1236,6 +1257,21 @@ function ChatPageInner() {
       resolvedAgentId,
       t,
     ],
+  );
+
+  const shareControllerRef = useRef<ShareController | null>(null);
+
+  const handleShareMessage = useCallback(
+    (seq: number, messageId: string) => {
+      const controller = shareControllerRef.current;
+      if (!controller) return;
+      const hit = messages.find((message) => message.id === messageId);
+      const anchorSeq = hit?.seq ?? seq;
+      void controller.openShare(anchorSeq, messageId).catch(() =>
+        antMessage.error(t("chat.share.loadCandidatesFailed")),
+      );
+    },
+    [messages, t],
   );
 
   const handleForkSession = useCallback(
@@ -1566,6 +1602,7 @@ function ChatPageInner() {
                     onEditUserMessage={handleEditUserMessage}
                     onWithdrawSteer={handleWithdrawSteer}
                     onForkAssistantMessage={handleForkAssistantMessage}
+                    onShareMessage={handleShareMessage}
                     forkDisabled={forkDisabled}
                     forkDisabledHint={forkDisabledHint}
                     onAcpPermissionSelect={handleAcpPermissionSelect}
@@ -1753,8 +1790,20 @@ function ChatPageInner() {
                 </div>
               )}
 
-            <GoalBar agentId={resolvedAgentId} threadId={activeThreadId} />
+            <GoalFloatingPanel
+              agentId={resolvedAgentId}
+              threadId={activeThreadId}
+            />
             <ChatComposerChrome sessionUsageLabel={sessionUsageLabel} />
+            <ShareProvider
+              threadId={activeThreadId}
+              controllerRef={shareControllerRef}
+            >
+              <ShareDialog
+                threadId={activeThreadId}
+                agentId={resolvedAgentId}
+              />
+            </ShareProvider>
             {pendingAsk ? (
               <div className={styles.askQuestionDock}>
                 <div className={styles.askQuestionDockInner}>

@@ -415,6 +415,8 @@ class ThreadRegistry:
         goal_updated_at: int | None | object = ...,
         goal_remaining: str | None | object = ...,
         goal_last_reason: str | None | object = ...,
+        goal_gate: str | None | object = ...,
+        goal_runtime: str | None | object = ...,
     ) -> None:
         self._threads.update_composer(
             thread_id,
@@ -432,6 +434,8 @@ class ThreadRegistry:
             goal_updated_at=goal_updated_at,
             goal_remaining=goal_remaining,
             goal_last_reason=goal_last_reason,
+            goal_gate=goal_gate,
+            goal_runtime=goal_runtime,
         )
 
     def bump_goal_round(

@@ -212,11 +212,11 @@
     },
     "goal": {
       "empty": "当前会话没有目标。",
-      "usage": "用法：/goal <目标> | status | pause | resume | clear | max <轮数>",
-      "status": "目标 [{phase}] {objective} · 第 {rounds}/{max_rounds} 轮",
+      "usage": "用法：/goal <目标> | status | pause | resume | wait <秒> | clear | max <n> | gate <命令> | wall <秒> | tokens <n>",
+      "status": "目标 [{phase}] {objective} · {round_label}",
       "remaining": "仍缺少：{text}",
       "last_reason": "判定说明：{text}",
-      "busy": "当前还有一轮正在运行。用 /goal pause 停止续跑，或等它结束。",
+      "busy": "当前还有一轮正在运行，预算和门禁类命令请等它结束。要换目标，直接发 /goal <新目标> 会立即替换。",
       "paused": "目标已暂停。用 /goal resume 继续。",
       "resumed": "目标已恢复。",
       "already_active": "目标已经是运行状态。",
@@ -224,13 +224,35 @@
       "cleared": "目标已清空。",
       "created": "目标已设置：{objective}。现在开始执行。",
       "replaced": "目标已替换为：{objective}。现在开始执行。",
+      "replaced_while_busy": "当前这一轮跑完后会按新目标开始，不会沿用旧目标续跑。",
+      "wait_set": "已暂停续跑 {value} 秒，不消耗轮次。到期后发任意消息或 /goal resume 恢复，/goal wait off 可立即解除。",
+      "wait_cleared": "等待已解除，下一轮恢复判定。",
+      "wait_usage": "用法：/goal wait <秒数> | off",
       "max_usage": "用法：/goal max <1-{cap}>",
-      "max_set": "轮次预算已设为 {value}。"
+      "max_set": "轮次预算已设为 {value}。",
+      "budget": "预算：{round_label} · token {tokens}/{max_tokens} · 墙钟 {seconds}/{max_seconds}s",
+      "gate": "验证门禁：{text}",
+      "gate_set": "已设置验证门禁：{text}。此后只有该命令退出码为 0 才允许判定完成。",
+      "gate_cleared": "已移除验证门禁。此后判定完成需要本轮出现结构化工具结果。",
+      "gate_usage": "用法：/goal gate <shell 命令> | off",
+      "stop_reason": "停止原因：{text}",
+      "armed": "激活状态：本进程已激活。重启后会自动解除，需 /goal resume。",
+      "disarmed": "激活状态：重启后未激活。先执行 /goal resume 才会续跑。",
+      "wall_usage": "用法：/goal wall <秒数>（最小 60，0 表示不限）。",
+      "wall_set": "墙钟预算已设为 {value} 秒。",
+      "tokens_usage": "用法：/goal tokens <数量>（0 表示不限）。",
+      "tokens_set": "token 预算已设为 {value}。",
+      "done": "目标已标记为完成，自动续跑已停止。",
+      "already_done": "目标已经是完成状态。",
+      "config_show": "当前参数：轮次上限 {max_rounds} · token 上限 {tokens} · 墙钟 {wall}s · 门禁 {gate}",
+      "config_usage": "用法：/goal config max=30 tokens=500000 wall=1800（可只改其中几项；门禁用 /goal gate）",
+      "config_set": "已更新参数：{items}",
+      "config_none": "未设置"
     },
     "catalog": {
       "goal": {
-        "label": "会话目标",
-        "description": "为当前会话设置、暂停、恢复或清空一个持续目标"
+        "label": "目标",
+        "description": "设置一个持续目标，让助手自动分轮推进"
       },
       "categories": {
         "core": "核心命令",

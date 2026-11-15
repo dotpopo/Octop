@@ -141,6 +141,18 @@ export interface GoalUpdatedChunk {
   goal: Record<string, unknown> | null;
 }
 
+/** Terminal goal summary emitted once when a run completes or blocks. */
+export interface GoalReceiptChunk {
+  type: "goal.receipt";
+  thread_id?: string;
+  kind?: string;
+  stop_reason?: string;
+  body?: string;
+  objective?: string;
+  rounds?: number;
+  round?: number;
+}
+
 export type HarnessChunk =
   | TokenChunk
   | ReasoningChunk
@@ -155,7 +167,8 @@ export type HarnessChunk =
   | HitlRequiredChunk
   | SlashActionChunk
   | AttachmentChunk
-  | GoalUpdatedChunk;
+  | GoalUpdatedChunk
+  | GoalReceiptChunk;
 
 /**
  * Parse one ``data: …`` SSE frame line into a typed chunk.
@@ -336,6 +349,17 @@ export function parseHarnessChunk(line: string): HarnessChunk | null {
           obj.goal && typeof obj.goal === "object" && !Array.isArray(obj.goal)
             ? (obj.goal as Record<string, unknown>)
             : null,
+      };
+    case "goal.receipt":
+      return {
+        type: "goal.receipt",
+        thread_id: typeof obj.thread_id === "string" ? obj.thread_id : undefined,
+        kind: typeof obj.kind === "string" ? obj.kind : undefined,
+        stop_reason: typeof obj.stop_reason === "string" ? obj.stop_reason : undefined,
+        body: typeof obj.body === "string" ? obj.body : undefined,
+        objective: typeof obj.objective === "string" ? obj.objective : undefined,
+        rounds: typeof obj.rounds === "number" ? obj.rounds : undefined,
+        round: typeof obj.round === "number" ? obj.round : undefined,
       };
     default:
       // Forward-compatible: keep the unrecognized payload around so

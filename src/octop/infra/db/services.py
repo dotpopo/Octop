@@ -46,6 +46,7 @@ from octop.infra.db.repos.user_totp import UserTotpRepo
 from octop.infra.db.repos.user_webauthn import UserWebauthnRepo
 from octop.infra.db.repos.users import UserRepo
 from octop.infra.db.repos.voice_providers import VoiceProviderRepo
+from octop.infra.sharing.repo import ConversationShareRepo
 from octop.infra.utils.paths import PathLayout
 
 
@@ -64,6 +65,7 @@ class RepoBundle:
     thread_repo: ThreadRepo
     thread_message_repo: ThreadMessageRepo
     trajectory_event_repo: TrajectoryEventRepo
+    conversation_share_repo: ConversationShareRepo
     secret_repo: SecretRepo
     audit_repo: AuditRepo
     usage_repo: UsageRepo
@@ -104,6 +106,7 @@ class RepoBundle:
             thread_repo=ThreadRepo(db),
             thread_message_repo=ThreadMessageRepo(db),
             trajectory_event_repo=TrajectoryEventRepo(db),
+            conversation_share_repo=ConversationShareRepo(db),
             secret_repo=secret_repo,
             audit_repo=AuditRepo(db),
             usage_repo=UsageRepo(db),
@@ -183,6 +186,10 @@ class SharedServices:
     @property
     def trajectory_event_repo(self) -> TrajectoryEventRepo:
         return self.repos.trajectory_event_repo
+
+    @property
+    def conversation_share_repo(self) -> ConversationShareRepo:
+        return self.repos.conversation_share_repo
 
     @property
     def secret_repo(self) -> SecretRepo:

@@ -68,6 +68,7 @@ export interface ChatHistory {
 export interface CallEntry {
   entry_index?: string;
   message_id?: string | null;
+  seq?: number;
   role?: string | null;
   content: unknown[];
   usage?: TokenUsage;

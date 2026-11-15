@@ -13,6 +13,7 @@ import {
   Settings,
   GitFork,
   PanelRight,
+  Share2,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
@@ -41,6 +42,8 @@ import {
   chatStreamErrorAction,
   formatChatStreamError,
 } from "../../../utils/chatStreamError";
+import { GoalCommandChip } from "./GoalCommandRail";
+import { isGoalInternalPrompt, parseGoalReceiptText } from "./goalCopy";
 import { MessageFileCard } from "./MessageFileCard";
 import AskQuestionCard from "./AskQuestionCard";
 import HitlApprovalCard from "./HitlApprovalCard";
@@ -93,6 +96,7 @@ interface MessageBubbleProps {
   onEditUserMessage?: (messageId: string, newText: string) => void;
   onWithdrawSteer?: (messageId: string) => void;
   onForkAssistantMessage?: (messageId: string) => void;
+  onShareMessage?: (seq: number, messageId: string) => void;
   forkDisabled?: boolean;
   forkDisabledHint?: string;
   onHitlDecision?: HitlDecisionHandler;
@@ -577,6 +581,7 @@ function MessageBubble({
   onEditUserMessage,
   onWithdrawSteer,
   onForkAssistantMessage,
+  onShareMessage,
   forkDisabled,
   forkDisabledHint,
   onHitlDecision,
@@ -672,6 +677,19 @@ function MessageBubble({
     () => prepareSpeechText(textContent),
     [textContent],
   );
+
+  // System replies to /goal are delivered as a structured frame and shown in
+  // the floating progress window. They must never appear as a bubble inside
+  // the transcript, which breaks the reading flow of the conversation.
+  if (parseGoalReceiptText(textContent) !== null) {
+    return null;
+  }
+  if (message.role === "user" && isGoalInternalPrompt(textContent)) {
+    return null;
+  }
+  if (message.role === "user" && textContent.trimStart().startsWith("/goal")) {
+    return <GoalCommandChip text={textContent} />;
+  }
 
   if (message.hitlData) {
     const actions = message.hitlData.action_requests ?? [];
@@ -769,6 +787,16 @@ function MessageBubble({
 
   // Determine if this bubble is at the top/bottom of an assistant group
   const isLastInGroup = groupPosition === "last" || groupPosition === "only";
+
+  const showShare =
+    !isUser &&
+    message.role === "assistant" &&
+    !isStreaming &&
+    Boolean(onShareMessage);
+  // The gated meta row is hidden for tool-heavy and non-last replies, so those
+  // need an ungated hover slot of their own.
+  const shareInMetaRow =
+    showShare && isLastInGroup && !hasToolData && message.timestamp > 0;
 
   // For skip-render checks: answer bubble only shows text and attachments.
   // An error still renders its box when the body is only a title.
@@ -1146,6 +1174,17 @@ function MessageBubble({
                       <GitFork size={13} />
                     </button>
                   )}
+                  {shareInMetaRow && (
+                    <button
+                      className={styles.msgActionBtn}
+                      onClick={() => onShareMessage?.(message.seq ?? 0, message.id)}
+                      title={t("chat.share.shareAction")}
+                      type="button"
+                      aria-label={t("chat.share.shareAction")}
+                    >
+                      <Share2 size={13} />
+                    </button>
+                  )}
                 </div>
               )}
               {usageLine.length > 0 && (
@@ -1153,6 +1192,21 @@ function MessageBubble({
               )}
             </div>
           )}
+        {showShare && !shareInMetaRow ? (
+          <div className={styles.msgMetaRow}>
+            <div className={styles.msgTime}>
+              <button
+                className={styles.msgActionBtn}
+                onClick={() => onShareMessage?.(message.seq ?? 0, message.id)}
+                title={t("chat.share.shareAction")}
+                type="button"
+                aria-label={t("chat.share.shareAction")}
+              >
+                <Share2 size={13} />
+              </button>
+            </div>
+          </div>
+        ) : null}
       </div>
       {isUser && senderAvatar ? (
         <div className={styles.avatarCol}>{senderAvatar}</div>

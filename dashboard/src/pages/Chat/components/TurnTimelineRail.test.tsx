@@ -156,8 +156,6 @@ describe("TurnTimelineRail", () => {
     document.body.appendChild(wrapper);
     const wrapperRef = { current: wrapper };
     const armProgrammaticGuard = vi.fn();
-    const scrollTo = vi.fn();
-    scroller.scrollTo = scrollTo;
 
     render(
       <TurnTimelineRail
@@ -184,7 +182,9 @@ describe("TurnTimelineRail", () => {
     await waitFor(() => {
       expect(armProgrammaticGuard).toHaveBeenCalled();
     });
-    expect(scrollTo).toHaveBeenCalled();
+    // Jumps are instant now (smooth animations were dropped), so the
+    // scroller's scrollTop is assigned directly rather than via scrollTo().
+    expect(scroller.scrollTop).toBeGreaterThan(0);
   });
 
   it("marks rtl direction for preview placement", async () => {

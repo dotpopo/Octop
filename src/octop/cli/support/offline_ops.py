@@ -15,7 +15,7 @@ from octop.cli.support.db import (
 from octop.infra.agents.experts.catalog import ExpertCatalog, default_library_root
 from octop.infra.agents.providers.model_flags import is_local_runtime_provider
 from octop.infra.cron.task_type import normalize_cron_task_type, require_cron_prompt
-from octop.infra.cron.trigger import build_trigger
+from octop.infra.cron.trigger import build_trigger, enforce_min_interval
 from octop.infra.errors import ErrorCode, OctopError
 from octop.infra.gateway.threads import ThreadRegistry
 from octop.infra.users.password import hash_password
@@ -216,6 +216,7 @@ def create_cron_offline(
     task_type: str = "agent",
     home: Path | None = None,
 ) -> dict[str, Any]:
+    enforce_min_interval(trigger)
     build_trigger(trigger)
     cleaned_prompt = require_cron_prompt(prompt)
     session_key = ThreadRegistry.dashboard_key(agent_id=agent_id, user_id=user_id)

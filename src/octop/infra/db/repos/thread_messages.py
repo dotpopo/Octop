@@ -67,6 +67,21 @@ class ThreadMessageRepo:
             ).fetchone()
         return int(row[0])
 
+    def delete_from_message(self, thread_id: str, message_id: str) -> int:
+        """Drop the edited message and everything after it from the projection."""
+        with self._db.transaction() as conn:
+            row = conn.execute(
+                "SELECT seq FROM thread_messages WHERE thread_id=? AND message_id=?",
+                (thread_id, message_id),
+            ).fetchone()
+            if row is None:
+                return 0
+            cursor = conn.execute(
+                "DELETE FROM thread_messages WHERE thread_id=? AND seq>=?",
+                (thread_id, int(row[0])),
+            )
+            return int(getattr(cursor, "rowcount", 0) or 0)
+
     def threads_with_messages(self, thread_ids: Sequence[str]) -> set[str]:
         """Which of *thread_ids* actually have projected messages.
 

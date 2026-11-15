@@ -2212,12 +2212,19 @@ class GlobalProcessor:
     ) -> None:
         if self._usage_repo is None or not usage:
             return
+        # A goal continuation round is still a normal turn, but it must not be
+        # billed as an ordinary chat message. The round driver publishes the
+        # (round, revision) context for the turn currently streaming.
+        context = self._goal_driver.round_context(thread_id)
         record_turn_usage(
             self._usage_repo,
             agent_id=agent_id,
             user_id=user_id,
             thread_id=thread_id,
             usage=usage,
+            source="goal_round" if context else "chat",
+            goal_round=context[0] if context else 0,
+            goal_revision=context[1] if context else 0,
         )
 
     async def _persist_incomplete_turn(

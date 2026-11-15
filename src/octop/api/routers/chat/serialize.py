@@ -475,6 +475,7 @@ def _load_projected_thread_messages(
             fallback_created_at=row.created_at,
         )
         if entry is not None:
+            entry["seq"] = int(row.seq)
             out.append(entry)
     return _enrich_history_tool_media(out, agent_id=agent_id), has_more
 

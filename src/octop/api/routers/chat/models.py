@@ -175,6 +175,12 @@ class RebindSessionBody(BaseModel):
     thread_id: str
 
 
+class RollbackThreadBody(BaseModel):
+    """Edit-and-resend: drop this message and everything after it."""
+
+    message_id: str
+
+
 class ForkThreadBody(BaseModel):
     message_id: str | None = Field(
         default=None,

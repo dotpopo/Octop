@@ -136,6 +136,8 @@ export function parseDecisionNotice(data: unknown): DecisionNotice | null {
 
 export interface ChatMessage {
   id: string;
+  /** Stable DB seq from thread_messages. Absent on streamed, not-yet-persisted messages. */
+  seq?: number;
   role: "user" | "assistant" | "system" | "tool";
   content: string;
   type?: string;

@@ -256,6 +256,9 @@ def record_turn_usage(
     thread_id: str,
     usage: dict[str, Any],
     source: str = "chat",
+    job_id: str = "",
+    goal_round: int = 0,
+    goal_revision: int = 0,
 ) -> None:
     """Append one cache-aware turn row without allowing bad data to break chat."""
     normalized = normalize_usage(usage)
@@ -273,4 +276,7 @@ def record_turn_usage(
             reasoning_tokens=normalized["reasoning_tokens"],
             model_calls=max(1, _token_int(usage.get("model_calls"))),
             source=source,
+            job_id=str(job_id or ""),
+            goal_round=int(goal_round or 0),
+            goal_revision=int(goal_revision or 0),
         )

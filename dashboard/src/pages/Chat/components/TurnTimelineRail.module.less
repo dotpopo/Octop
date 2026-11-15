@@ -25,6 +25,40 @@
   transform: translateX(0);
 }
 
+.startButton {
+  pointer-events: auto;
+  position: absolute;
+  inset-inline-start: 8px;
+  top: 6px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--fn-border-primary, rgba(0, 0, 0, 0.08));
+  border-radius: 8px;
+  background: var(--fn-bg-elevated, #fff);
+  color: var(--fn-text-secondary, rgba(0, 0, 0, 0.65));
+  cursor: pointer;
+
+  &:hover {
+    color: var(--fn-color-brand);
+    border-color: var(--fn-color-brand);
+  }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--fn-color-brand);
+    outline-offset: 2px;
+  }
+}
+
 .railScroll {
   pointer-events: auto;
   position: absolute;
@@ -153,6 +187,76 @@
 
 .previewAssistantMuted {
   color: var(--fn-text-tertiary);
+}
+
+/* Hovering a tick opens an index of the user's own questions. */
+.previewList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: min(320px, calc(100vw - 2rem));
+}
+
+.previewListHead {
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--fn-border-primary, rgba(0, 0, 0, 0.08));
+  color: var(--fn-text-tertiary);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+
+.previewListScroll {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 280px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.previewRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fn-text-primary);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.45;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--fn-bg-hover, rgba(0, 0, 0, 0.04));
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--fn-color-brand);
+    outline-offset: -2px;
+  }
+}
+
+.previewRowActive {
+  background: var(--fn-bg-hover, rgba(0, 0, 0, 0.07));
+}
+
+.previewRowIndex {
+  flex: 0 0 auto;
+  min-width: 18px;
+  color: var(--fn-text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.previewRowText {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 :global(.turn-timeline-flash) {

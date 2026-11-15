@@ -212,11 +212,11 @@
     },
     "goal": {
       "empty": "No active goal for this chat.",
-      "usage": "Usage: /goal <objective> | status | pause | resume | clear | max <n>",
-      "status": "Goal [{phase}] {objective} · round {rounds}/{max_rounds}",
+      "usage": "Usage: /goal <objective> | status | pause | resume | wait <s> | clear | max <n> | gate <command> | wall <s> | tokens <n>",
+      "status": "Goal [{phase}] {objective} · {round_label}",
       "remaining": "Still missing: {text}",
       "last_reason": "Verifier note: {text}",
-      "busy": "A turn is still running. Use /goal pause to stop round continuation, or wait for it to finish.",
+      "busy": "A turn is still running. Budget and gate commands must wait; to switch goals, send /goal <new objective> to replace it immediately.",
       "paused": "Goal paused. Use /goal resume to continue.",
       "resumed": "Goal resumed.",
       "already_active": "Goal is already active.",
@@ -224,13 +224,35 @@
       "cleared": "Goal cleared.",
       "created": "Goal set: {objective}. Starting now.",
       "replaced": "Goal replaced: {objective}. Starting now.",
+      "replaced_while_busy": "The running round will finish first, then continuation starts from the new objective.",
+      "wait_set": "Continuation parked for {value}s without consuming a round. Send any message or /goal resume when ready; /goal wait off clears it now.",
+      "wait_cleared": "Wait lifted; verification resumes on the next round.",
+      "wait_usage": "Usage: /goal wait <seconds> | off",
       "max_usage": "Usage: /goal max <1-{cap}>",
-      "max_set": "Round budget set to {value}."
+      "max_set": "Round budget set to {value}.",
+      "budget": "Budgets: {round_label} · tokens {tokens}/{max_tokens} · wall clock {seconds}/{max_seconds}s",
+      "gate": "Verification gate: {text}",
+      "gate_set": "Verification gate set: {text}. Completion now requires this command to exit 0.",
+      "gate_cleared": "Verification gate removed. Completion now requires structured tool results.",
+      "gate_usage": "Usage: /goal gate <shell command> | off",
+      "stop_reason": "Stop reason: {text}",
+      "armed": "Activation: armed in this process. A restart disarms it; use /goal resume.",
+      "disarmed": "Activation: disarmed after restart. Use /goal resume before it will run.",
+      "wall_usage": "Usage: /goal wall <seconds> (minimum 60, 0 disables).",
+      "wall_set": "Wall-clock budget set to {value}s.",
+      "tokens_usage": "Usage: /goal tokens <count> (0 disables).",
+      "tokens_set": "Token budget set to {value}.",
+      "done": "Goal marked complete; automatic continuation stopped.",
+      "already_done": "Goal is already complete.",
+      "config_show": "Settings: max rounds {max_rounds}, token cap {tokens}, wall clock {wall}s, gate {gate}",
+      "config_usage": "Usage: /goal config max=30 tokens=500000 wall=1800 (gate uses /goal gate)",
+      "config_set": "Updated settings: {items}",
+      "config_none": "none"
     },
     "catalog": {
       "goal": {
-        "label": "Session goal",
-        "description": "Set, pause, resume, or clear a persistent goal for this chat"
+        "label": "Goal",
+        "description": "Set a standing goal and let the assistant work through it in rounds"
       },
       "categories": {
         "core": "Core",

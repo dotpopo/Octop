@@ -107,6 +107,7 @@ interface MessageListProps {
   onEditUserMessage?: (messageId: string, newText: string) => void;
   onWithdrawSteer?: (messageId: string) => void;
   onForkAssistantMessage?: (messageId: string) => void;
+  onShareMessage?: (seq: number, messageId: string) => void;
   forkDisabled?: boolean;
   forkDisabledHint?: string;
   onAcpPermissionSelect?: (message: string) => void;
@@ -134,6 +135,7 @@ interface GroupRenderContext {
   onEditUserMessage?: (messageId: string, newText: string) => void;
   onWithdrawSteer?: (messageId: string) => void;
   onForkAssistantMessage?: (messageId: string) => void;
+  onShareMessage?: (seq: number, messageId: string) => void;
   forkDisabled?: boolean;
   forkDisabledHint?: string;
   onAcpPermissionSelect?: (message: string) => void;
@@ -183,6 +185,7 @@ function renderMessageGroup(
             onDisableStreamUsage={ctx.onDisableStreamUsage}
             onEditUserMessage={ctx.onEditUserMessage}
             onForkAssistantMessage={ctx.onForkAssistantMessage}
+            onShareMessage={ctx.onShareMessage}
             forkDisabled={ctx.forkDisabled}
             forkDisabledHint={ctx.forkDisabledHint}
             onAcpPermissionSelect={ctx.onAcpPermissionSelect}
@@ -213,6 +216,7 @@ function renderMessageGroup(
           onDisableStreamUsage={ctx.onDisableStreamUsage}
           onEditUserMessage={ctx.onEditUserMessage}
           onWithdrawSteer={ctx.onWithdrawSteer}
+          onShareMessage={ctx.onShareMessage}
         />
       </div>
     );
@@ -239,6 +243,7 @@ function renderMessageGroup(
         onDisableStreamUsage={ctx.onDisableStreamUsage}
         onEditUserMessage={ctx.onEditUserMessage}
         onForkAssistantMessage={ctx.onForkAssistantMessage}
+        onShareMessage={ctx.onShareMessage}
         forkDisabled={ctx.forkDisabled}
         forkDisabledHint={ctx.forkDisabledHint}
         onAcpPermissionSelect={ctx.onAcpPermissionSelect}
@@ -274,6 +279,7 @@ export default function MessageList(props: MessageListProps) {
     onEditUserMessage,
     onWithdrawSteer,
     onForkAssistantMessage,
+    onShareMessage,
     forkDisabled,
     forkDisabledHint,
     onAcpPermissionSelect,
@@ -496,6 +502,7 @@ export default function MessageList(props: MessageListProps) {
     scrollToBottom,
     armProgrammaticGuard,
     handleAtBottomChange,
+    suspendFollow,
   } = useAutoScroll({
     containerRef,
     endRef,
@@ -526,6 +533,113 @@ export default function MessageList(props: MessageListProps) {
       }
     }
   }, [historyLoadingMore, requestOlderMessages]);
+
+  const [jumpingToStart, setJumpingToStart] = useState(false);
+
+  const scrollToFirstTurn = useCallback(() => {
+    armProgrammaticGuard(450);
+    if (useVirtual) {
+      virtuosoRef.current?.scrollToIndex({
+        index: firstItemIndexRef.current,
+        align: "start",
+        behavior: "auto",
+      });
+      return;
+    }
+    const scroller = containerRef.current;
+    if (scroller) scroller.scrollTop = 0;
+  }, [useVirtual, armProgrammaticGuard]);
+
+  /**
+   * Drain every remaining history page, then align to the oldest turn.
+   * History is only paged in on scroll, so the rail otherwise cannot show
+   * (or jump to) the first turn of a long conversation. Pages are awaited
+   * serially: loadMoreHistory has a single in-flight latch.
+   */
+  /** Drain remaining history pages serially (loadMoreHistory has one latch). */
+  const loadAllRemainingHistory = useCallback(
+    async (maxPages: number): Promise<number> => {
+      let pages = 0;
+      let failures = 0;
+      while (
+        pages < maxPages &&
+        chatStore.getSnapshot(stableSessionKey).historyHasMore &&
+        loadOlderGateRef.current.onLoadMoreHistory
+      ) {
+        const started = await loadOlderGateRef.current.onLoadMoreHistory();
+        if (started === false) {
+          // A concurrent initial loadHistory can win the history epoch and
+          // make this page return false. Retry briefly instead of giving up
+          // half way through the rail.
+          failures += 1;
+          if (failures >= 6) break;
+          await new Promise<void>((resolve) =>
+            window.setTimeout(resolve, 160),
+          );
+          continue;
+        }
+        failures = 0;
+        pages += 1;
+      }
+      return pages;
+    },
+    [stableSessionKey],
+  );
+
+  const jumpToFirstTurn = useCallback(async () => {
+    // Explicit intent to browse the beginning: do not let follow pins drag
+    // the viewport back to the newest turn while pages are being prepended.
+    suspendFollow();
+    setJumpingToStart(true);
+    try {
+      await loadAllRemainingHistory(200);
+      // One frame for the final prepend to commit before aligning.
+      await new Promise<void>((resolve) =>
+        window.requestAnimationFrame(() => resolve()),
+      );
+      scrollToFirstTurn();
+    } finally {
+      setJumpingToStart(false);
+    }
+  }, [suspendFollow, loadAllRemainingHistory, scrollToFirstTurn]);
+
+  /**
+   * Populate the whole turn rail when a thread opens. Without this the rail
+   * only knows the last 25 loaded messages, so long conversations show a
+   * handful of ticks and the user has to scroll up repeatedly. Bounded at 40
+   * pages (1000 messages); the manual "jump to first turn" action still
+   * drains the rest for exceptionally long threads.
+   */
+  const autoPrefetchedSessionRef = useRef<string | null>(null);
+  const [prefetchingAll, setPrefetchingAll] = useState(false);
+  useEffect(() => {
+    if (autoPrefetchedSessionRef.current === stableSessionKey) return;
+    let cancelled = false;
+    let timer = 0;
+    let attempts = 0;
+    const kick = () => {
+      if (cancelled) return;
+      const snap = chatStore.getSnapshot(stableSessionKey);
+      attempts += 1;
+      // Wait for the initial loadHistory to settle. Starting while it is
+      // still in flight makes older-page requests lose the history epoch.
+      if (loading || snap.messages.length === 0) {
+        if (attempts < 20) timer = window.setTimeout(kick, 300);
+        return;
+      }
+      autoPrefetchedSessionRef.current = stableSessionKey;
+      if (!snap.historyHasMore) return;
+      setPrefetchingAll(true);
+      void loadAllRemainingHistory(40).finally(() => {
+        if (!cancelled) setPrefetchingAll(false);
+      });
+    };
+    timer = window.setTimeout(kick, 900);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [stableSessionKey, loading, loadAllRemainingHistory]);
 
   useLayoutEffect(() => {
     if (scrollHeightBeforePrependRef.current === null) return;
@@ -762,6 +876,7 @@ export default function MessageList(props: MessageListProps) {
       onEditUserMessage,
       onWithdrawSteer,
       onForkAssistantMessage,
+      onShareMessage,
       forkDisabled,
       forkDisabledHint,
       onAcpPermissionSelect,
@@ -787,6 +902,7 @@ export default function MessageList(props: MessageListProps) {
       onEditUserMessage,
       onWithdrawSteer,
       onForkAssistantMessage,
+      onShareMessage,
       forkDisabled,
       forkDisabledHint,
       onAcpPermissionSelect,
@@ -874,6 +990,10 @@ export default function MessageList(props: MessageListProps) {
         wrapperRef={wrapperRef}
         armProgrammaticGuard={armProgrammaticGuard}
         onVisibilityChange={onTurnRailVisibilityChange}
+        suspendFollow={suspendFollow}
+        historyHasMore={Boolean(historyHasMore)}
+        historyLoadingToStart={jumpingToStart || prefetchingAll}
+        onJumpToStart={() => void jumpToFirstTurn()}
       />
       {useVirtual ? (
         <Virtuoso
@@ -927,7 +1047,7 @@ export default function MessageList(props: MessageListProps) {
       <ScrollToBottomButton
         visible={showScrollBtn}
         hasNewActivity={Boolean(isStreaming || hasLiveSpeakers)}
-        onClick={() => scrollToBottom()}
+        onClick={() => scrollToBottom(true)}
       />
     </div>
   );

@@ -157,9 +157,17 @@ class UsageRepo:
         model: str = "",
         thread_id: str = "",
         source: str = "chat",
+        job_id: str = "",
+        goal_round: int = 0,
+        goal_revision: int = 0,
         ts: int | None = None,
     ) -> int:
-        """Append one usage row. Returns the new row id."""
+        """Append one usage row. Returns the new row id.
+
+        ``job_id`` attributes cost to a cron job; ``(thread_id, goal_revision,
+        goal_round)`` is the goal attribution triple used for goal rounds and
+        their independent judge calls.
+        """
         with self._db.connect() as conn:
             return insert_returning_id(
                 conn,
@@ -168,8 +176,9 @@ class UsageRepo:
                     ts, agent_id, user_id, thread_id, model,
                     input_tokens, uncached_input_tokens,
                     cache_read_tokens, cache_write_tokens,
-                    output_tokens, reasoning_tokens, total_tokens, model_calls, source
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    output_tokens, reasoning_tokens, total_tokens, model_calls, source,
+                    job_id, goal_round, goal_revision
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     ts or now_ts(),
@@ -188,6 +197,9 @@ class UsageRepo:
                     int(input_tokens) + int(output_tokens),
                     int(model_calls),
                     source,
+                    str(job_id or ""),
+                    int(goal_round or 0),
+                    int(goal_revision or 0),
                 ),
             )
 

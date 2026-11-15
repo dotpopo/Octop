@@ -20,7 +20,7 @@ from octop.infra.backup.store import (
     prune_auto_backups,
 )
 from octop.infra.backup.system_archive import create_system_backup
-from octop.infra.cron.trigger import build_trigger
+from octop.infra.cron.trigger import build_trigger, enforce_min_interval
 from octop.infra.db.repos.audit import ACTOR_SYSTEM
 from octop.infra.errors import ErrorCode, OctopError
 
@@ -124,6 +124,7 @@ def backup_config_from_payload(payload: dict[str, Any]) -> BackupConfig:
     defaults = BackupConfig()
     schedule = str(payload.get("schedule", defaults.schedule)).strip() or defaults.schedule
     try:
+        enforce_min_interval(schedule)
         build_trigger(schedule)
     except OctopError as exc:
         raise OctopError(ErrorCode.SLASH_BAD_ARGS, f"invalid backup schedule: {schedule}") from exc

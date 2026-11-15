@@ -12,8 +12,12 @@ import {
   isChunkLoadError,
   tryReloadOnStaleChunk,
 } from "./utils/reloadOnStaleChunk";
+import { installDomRemoveGuard } from "./utils/domRemoveGuard";
 
 if (typeof window !== "undefined") {
+  // Must run before React's first commit. Extensions that relocate DOM nodes
+  // otherwise make react-dom throw on removeChild and blank the whole page.
+  installDomRemoveGuard();
   // Recover from post-deploy stale hashed chunks (white screen → soft reload).
   installChunkLoadRecovery();
 

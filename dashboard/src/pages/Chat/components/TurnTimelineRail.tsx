@@ -7,7 +7,8 @@ import {
   type MutableRefObject,
   type RefObject,
 } from "react";
-import { Popover } from "antd";
+import { Popover, Tooltip } from "antd";
+import { ChevronsUp } from "lucide-react";
 import type { VirtuosoHandle } from "react-virtuoso";
 import { useTranslation } from "react-i18next";
 import cx from "classnames";
@@ -36,7 +37,9 @@ import styles from "./TurnTimelineRail.module.less";
 
 const FLASH_CLASS = "turn-timeline-flash";
 const FLASH_MS = 700;
-const JUMP_RETRY_FRAMES = 30;
+const JUMP_RETRY_FRAMES = 90;
+/** Keep the target anchored while Virtuoso re-measures item heights. */
+const TURN_TIMELINE_SETTLE_FRAMES = 45;
 
 interface TurnTimelineRailProps {
   messages: ChatMessage[];
@@ -53,6 +56,12 @@ interface TurnTimelineRailProps {
   wrapperRef: RefObject<HTMLDivElement | null>;
   armProgrammaticGuard: (ms?: number) => void;
   onVisibilityChange?: (visible: boolean) => void;
+  /** Leave follow mode so a jump is not undone by the next history prepend. */
+  suspendFollow?: () => void;
+  /** Older pages still exist: offer a one-click jump to the first turn. */
+  historyHasMore?: boolean;
+  historyLoadingToStart?: boolean;
+  onJumpToStart?: () => void;
 }
 
 function flashElement(anchor: HTMLElement): void {
@@ -79,6 +88,10 @@ export default function TurnTimelineRail({
   wrapperRef,
   armProgrammaticGuard,
   onVisibilityChange,
+  suspendFollow,
+  historyHasMore,
+  historyLoadingToStart,
+  onJumpToStart,
 }: TurnTimelineRailProps) {
   const { t } = useTranslation();
   const railScrollRef = useRef<HTMLDivElement | null>(null);
@@ -109,7 +122,12 @@ export default function TurnTimelineRail({
     [messages, messageGroups, isStreaming, t],
   );
 
-  const showRail = wideEnough && turns.length >= TURN_TIMELINE_MIN_TURNS;
+  // A freshly opened long thread may hold only one loaded turn (long tool
+  // runs eat the 25-message page). Keep the rail mounted for the "load all /
+  // jump to first turn" action instead of hiding it entirely.
+  const hasStartAction = Boolean(historyHasMore && onJumpToStart);
+  const showRail =
+    wideEnough && (turns.length >= TURN_TIMELINE_MIN_TURNS || hasStartAction);
 
   useEffect(() => {
     onVisibilityChange?.(showRail);
@@ -210,7 +228,17 @@ export default function TurnTimelineRail({
         end: start + rect.height,
       });
     }
-    const positions = mergeTurnPositions({ turns, measured });
+    // Turns outside the mounted window are interpolated by group count. A
+    // fixed 140px per group is far off for tool-heavy threads (measured groups
+    // here average ~520px), which made the active tick lag several turns
+    // behind. Derive the unit from the list's own measured height instead.
+    const estimatedUnitHeight =
+      scroller.scrollHeight / Math.max(1, messageGroups.length);
+    const positions = mergeTurnPositions({
+      turns,
+      measured,
+      estimatedUnitHeight,
+    });
     setActiveMessageId(
       resolveActiveTurnId({
         positions,
@@ -218,7 +246,7 @@ export default function TurnTimelineRail({
         viewportHeightPx: scroller.clientHeight,
       }),
     );
-  }, [bubbleRefsMap, following, getScroller, turns]);
+  }, [bubbleRefsMap, following, getScroller, messageGroups.length, turns]);
 
   useEffect(() => {
     const scroller = getScroller();
@@ -253,10 +281,21 @@ export default function TurnTimelineRail({
     (turn: TurnTimelineItem) => {
       const scroller = getScroller();
       if (!scroller) return;
-      armProgrammaticGuard(reducedMotion ? 200 : 450);
-      const behavior: ScrollBehavior = reducedMotion ? "auto" : "smooth";
+      // Opening an older turn is an explicit intent: stay out of follow mode
+      // until the user returns to the bottom, otherwise the next history
+      // prepend or streaming dep re-pins the view to the newest turn.
+      suspendFollow?.();
+      // Instant jumps settle in one frame, so the guard only needs to cover
+      // the scroll event itself — a long guard would swallow the user's next
+      // wheel gesture.
+      armProgrammaticGuard(120);
+      // Instant alignment: a smooth animation competes with prepend/follow
+      // scrolls and some WebViews never advance it at all, which made ticks
+      // look dead. The flash below still gives the user a visual cue.
+      const behavior: ScrollBehavior = "auto";
 
-      const tryAlign = (): boolean => {
+      let flashed = false;
+      const tryAlign = (syncActive: boolean): boolean => {
         const target =
           bubbleRefsMap.current.get(turn.messageId) ??
           (scroller.querySelector(
@@ -264,26 +303,50 @@ export default function TurnTimelineRail({
           ) as HTMLElement | null);
         if (!target) return false;
         alignElementToScrollerTop(scroller, target, behavior);
-        flashElement(target);
-        measureActive();
+        if (!flashed) {
+          flashElement(target);
+          flashed = true;
+        }
+        if (syncActive) measureActive();
         return true;
       };
 
-      if (tryAlign()) return;
+      const mountedAtStart = tryAlign(true);
 
-      if (useVirtual) {
+      // Virtuoso only mounts a small window. Let it position and render the
+      // target group with its own index/size cache. Setting scrollTop by hand
+      // fights that cache while item heights are still being measured and can
+      // collapse the measured content height by more than 20%.
+      if (!mountedAtStart && useVirtual) {
+        // scrollToIndex expects a 0-based index into `data`, NOT the absolute
+        // index offset by firstItemIndex. Passing the absolute index is out
+        // of range and silently clamps to the newest item, which looked like
+        // the jump did nothing at all.
         virtuosoRef.current?.scrollToIndex({
-          index: firstItemIndex + turn.groupIndex,
+          index: turn.groupIndex,
           align: "start",
           behavior: "auto",
         });
-        let attempts = JUMP_RETRY_FRAMES;
-        const retry = () => {
-          if (tryAlign() || --attempts <= 0) return;
-          window.requestAnimationFrame(retry);
-        };
-        window.requestAnimationFrame(retry);
       }
+      // Keep aligning across the settling window: the target appears as soon
+      // as Virtuoso renders it, and re-measuring heights can push it away
+      // again for a few hundred milliseconds.
+      let attempts = JUMP_RETRY_FRAMES;
+      let settleFrames = 0;
+      const retry = () => {
+        if (!scroller.isConnected) return;
+        if (tryAlign(settleFrames === 0)) {
+          settleFrames += 1;
+          if (settleFrames < TURN_TIMELINE_SETTLE_FRAMES) {
+            window.requestAnimationFrame(retry);
+          }
+          return;
+        }
+        settleFrames = 0;
+        if (--attempts <= 0) return;
+        window.requestAnimationFrame(retry);
+      };
+      window.requestAnimationFrame(retry);
     },
     [
       armProgrammaticGuard,
@@ -291,13 +354,13 @@ export default function TurnTimelineRail({
       firstItemIndex,
       getScroller,
       measureActive,
-      reducedMotion,
+      suspendFollow,
       useVirtual,
       virtuosoRef,
     ],
   );
 
-  if (turns.length < TURN_TIMELINE_MIN_TURNS) {
+  if (turns.length < TURN_TIMELINE_MIN_TURNS && !hasStartAction) {
     return null;
   }
 
@@ -321,6 +384,24 @@ export default function TurnTimelineRail({
       data-visible={showRail ? "true" : "false"}
       data-direction={textDirection}
     >
+      {historyHasMore && onJumpToStart ? (
+        <Tooltip
+          title={t("chat.turnTimeline.jumpToStart")}
+          placement="right"
+          mouseEnterDelay={TURN_TIMELINE_HOVER_OPEN_DELAY_S}
+        >
+          <button
+            type="button"
+            className={styles.startButton}
+            aria-label={t("chat.turnTimeline.jumpToStart")}
+            data-testid="turn-timeline-jump-start"
+            disabled={Boolean(historyLoadingToStart)}
+            onClick={onJumpToStart}
+          >
+            <ChevronsUp size={14} aria-hidden />
+          </button>
+        </Tooltip>
+      ) : null}
       <div
         ref={railScrollRef}
         className={styles.railScroll}
@@ -367,17 +448,34 @@ export default function TurnTimelineRail({
                   mouseLeaveDelay={TURN_TIMELINE_HOVER_CLOSE_DELAY_S}
                   overlayClassName={styles.previewOverlay}
                   content={
-                    <div className={styles.preview}>
-                      <p className={styles.previewUser}>{turn.userPreview}</p>
-                      <p
-                        className={cx(
-                          styles.previewAssistant,
-                          turn.assistantPreviewKind !== "text" &&
-                            styles.previewAssistantMuted,
-                        )}
-                      >
-                        {turn.assistantPreview}
-                      </p>
+                    /* One searchable list of the user's own questions, not a
+                       single-turn preview: hovering any tick opens the same
+                       index so any turn can be reached without scrubbing. */
+                    <div className={styles.previewList}>
+                      <div className={styles.previewListHead}>
+                        {t("chat.turnTimeline.quickJump")}
+                      </div>
+                      <div className={styles.previewListScroll}>
+                        {turns.map((item, itemIndex) => (
+                          <button
+                            key={item.messageId}
+                            type="button"
+                            className={cx(
+                              styles.previewRow,
+                              itemIndex === hoverIndex &&
+                                styles.previewRowActive,
+                            )}
+                            onClick={() => jumpToTurn(item)}
+                          >
+                            <span className={styles.previewRowIndex}>
+                              {itemIndex + 1}
+                            </span>
+                            <span className={styles.previewRowText}>
+                              {item.userPreview}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   }
                 >
@@ -399,7 +497,15 @@ export default function TurnTimelineRail({
                     onFocus={() => setHoverIndex(index)}
                     onPointerEnter={() => setHoverIndex(index)}
                     onPointerLeave={() => setHoverIndex(undefined)}
-                    onClick={() => jumpToTurn(turn)}
+                    onClick={() => {
+                      // Tick 0 is only the oldest *loaded* turn while older
+                      // pages exist — make it reach the real first turn.
+                      if (index === 0 && historyHasMore && onJumpToStart) {
+                        onJumpToStart();
+                        return;
+                      }
+                      jumpToTurn(turn);
+                    }}
                   >
                     <span
                       className={barClass}

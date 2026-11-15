@@ -260,9 +260,17 @@ export default function LoginPage() {
       setMfaCode("");
       const applied = await applyUserLocale(locale);
       void refreshServerLabels(applied);
-      navigate("/chat", { replace: true });
+      // Private share links send the viewer here; go back to the same
+      // snapshot after signing in. Only same-app /share/* paths are
+      // accepted, so this query parameter cannot become an open redirect.
+      const redirect = searchParams.get("redirect");
+      const target =
+        redirect && redirect.startsWith("/share/") && !redirect.includes("//")
+          ? redirect
+          : "/chat";
+      navigate(target, { replace: true });
     },
-    [navigate, remember],
+    [navigate, remember, searchParams],
   );
 
   // Conditional UI: passkeys appear in the username autofill when available.

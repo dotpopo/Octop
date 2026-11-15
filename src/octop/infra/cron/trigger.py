@@ -18,6 +18,12 @@ RECURRING_MISFIRE_GRACE_SECONDS = 60
 # One-shot jobs have no next tick. Keep a day of downtime before calling them missed.
 ONE_SHOT_MISFIRE_GRACE_SECONDS = 24 * 60 * 60
 
+# A user-supplied ``interval:N`` below this wakes the agent every few seconds and
+# burns an unbounded number of model calls. Reject those at the write boundary
+# (API/CLI/backup config) but keep ``build_trigger`` permissive so already stored
+# jobs from older builds still load and schedule after an upgrade.
+MIN_INTERVAL_SECONDS = 60
+
 OneShotDisposition = Literal["schedule", "close", "miss"]
 
 _NUMERIC_DAY_OF_WEEK = re.compile(r"(?P<first>\*|\d+)(?:-(?P<last>\d+))?(?:/(?P<step>\d+))?")
@@ -72,6 +78,27 @@ def _cron_trigger_from_unix_crontab(expression: str, *, timezone: str | None = N
         raise ValueError(f"Wrong number of fields; got {len(fields)}, expected 5")
     fields[4] = _unix_day_of_week(fields[4])
     return CronTrigger.from_crontab(" ".join(fields), timezone=timezone)
+
+
+def enforce_min_interval(spec: str) -> None:
+    """Reject user-supplied sub-minute interval triggers at the write boundary.
+
+    Deliberately separate from ``build_trigger``: the scheduler also parses
+    stored specs, and a legacy ``interval:1`` row must still load (and be
+    editable) after an upgrade instead of breaking the whole cron subsystem.
+    """
+    kind, _, value = (spec or "").partition(":")
+    if kind.strip() != "interval":
+        return
+    try:
+        seconds = int(value.strip())
+    except (TypeError, ValueError):
+        return  # build_trigger owns the "malformed" error message
+    if 0 < seconds < MIN_INTERVAL_SECONDS:
+        raise OctopError(
+            ErrorCode.CRON_TRIGGER_INVALID,
+            f"interval seconds must be at least {MIN_INTERVAL_SECONDS}, got {seconds}",
+        )
 
 
 def build_trigger(spec: str, *, timezone: str | None = None) -> BaseTrigger | AgentlyMailTrigger:

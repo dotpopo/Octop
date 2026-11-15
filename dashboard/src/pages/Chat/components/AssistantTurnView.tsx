@@ -47,6 +47,7 @@ interface AssistantTurnViewProps {
   onDisableStreamUsage?: () => Promise<boolean>;
   onEditUserMessage?: (messageId: string, newText: string) => void;
   onForkAssistantMessage?: (messageId: string) => void;
+  onShareMessage?: (seq: number, messageId: string) => void;
   forkDisabled?: boolean;
   forkDisabledHint?: string;
   onAcpPermissionSelect?: (message: string) => void;
@@ -74,6 +75,7 @@ function TurnErrorBubbles({
   onDisableStreamUsage,
   onEditUserMessage,
   onForkAssistantMessage,
+  onShareMessage,
   forkDisabled,
   forkDisabledHint,
   onRunShellCommand,
@@ -87,6 +89,7 @@ function TurnErrorBubbles({
   onDisableStreamUsage?: () => Promise<boolean>;
   onEditUserMessage?: (messageId: string, newText: string) => void;
   onForkAssistantMessage?: (messageId: string) => void;
+  onShareMessage?: (seq: number, messageId: string) => void;
   forkDisabled?: boolean;
   forkDisabledHint?: string;
   onRunShellCommand?: (code: string) => void;
@@ -107,6 +110,7 @@ function TurnErrorBubbles({
             onDisableStreamUsage={onDisableStreamUsage}
             onEditUserMessage={onEditUserMessage}
             onForkAssistantMessage={onForkAssistantMessage}
+            onShareMessage={onShareMessage}
             forkDisabled={forkDisabled}
             forkDisabledHint={forkDisabledHint}
             onRunShellCommand={onRunShellCommand}
@@ -141,6 +145,7 @@ export default function AssistantTurnView({
   onDisableStreamUsage,
   onEditUserMessage,
   onForkAssistantMessage,
+  onShareMessage,
   forkDisabled,
   forkDisabledHint,
   onAcpPermissionSelect,
@@ -313,6 +318,7 @@ export default function AssistantTurnView({
             onDisableStreamUsage={onDisableStreamUsage}
             onEditUserMessage={onEditUserMessage}
             onForkAssistantMessage={onForkAssistantMessage}
+            onShareMessage={onShareMessage}
             forkDisabled={forkDisabled}
             forkDisabledHint={forkDisabledHint}
             groupPosition="only"
@@ -334,6 +340,7 @@ export default function AssistantTurnView({
         onDisableStreamUsage={onDisableStreamUsage}
         onEditUserMessage={onEditUserMessage}
         onForkAssistantMessage={onForkAssistantMessage}
+        onShareMessage={onShareMessage}
         forkDisabled={forkDisabled}
         forkDisabledHint={forkDisabledHint}
         onRunShellCommand={onRunShellCommand}
@@ -448,6 +455,7 @@ export default function AssistantTurnView({
                   onDisableStreamUsage={onDisableStreamUsage}
                   onEditUserMessage={onEditUserMessage}
                   onForkAssistantMessage={onForkAssistantMessage}
+                  onShareMessage={onShareMessage}
                   forkDisabled={forkDisabled}
                   forkDisabledHint={forkDisabledHint}
                   onRunShellCommand={onRunShellCommand}
@@ -464,6 +472,7 @@ export default function AssistantTurnView({
               onDisableStreamUsage={onDisableStreamUsage}
               onEditUserMessage={onEditUserMessage}
               onForkAssistantMessage={onForkAssistantMessage}
+              onShareMessage={onShareMessage}
               forkDisabled={forkDisabled}
               forkDisabledHint={forkDisabledHint}
               onRunShellCommand={onRunShellCommand}

@@ -6,6 +6,7 @@ Each file is ``NNN_description.sql`` (SQLite) or ``NNN_description.pg.sql``
 
 from __future__ import annotations
 
+import contextlib
 import json
 import re
 import time
@@ -1676,6 +1677,54 @@ def _ensure_control_blobs_schema(db: DatabasePool) -> None:
         )
 
 
+def _ensure_goal_runtime_schema(db: DatabasePool) -> None:
+    """Goal runtime + usage attribution columns (v27). Idempotent."""
+    _ensure_column(db, "threads", "goal_gate", "TEXT")
+    _ensure_column(db, "threads", "goal_runtime", "TEXT")
+    if _table_exists(db, "usage_log"):
+        _ensure_column(db, "usage_log", "job_id", "TEXT NOT NULL DEFAULT ''")
+        _ensure_column(db, "usage_log", "goal_round", "INTEGER NOT NULL DEFAULT 0")
+        _ensure_column(db, "usage_log", "goal_revision", "INTEGER NOT NULL DEFAULT 0")
+        # A missing index must not abort a schema upgrade on a legacy DB.
+        with contextlib.suppress(Exception), db.connect() as conn:
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_usage_log_job ON usage_log(job_id, ts)"
+            )
+
+
+def _ensure_conversation_shares_schema(db: DatabasePool) -> None:
+    """Immutable conversation share snapshots (v28). Idempotent."""
+    with db.connect() as conn:
+        conn.execute(
+            """CREATE TABLE IF NOT EXISTS conversation_shares (
+              share_id               TEXT PRIMARY KEY,
+              thread_id              TEXT NOT NULL REFERENCES threads(thread_id) ON DELETE CASCADE,
+              agent_id               TEXT NOT NULL,
+              created_by             INTEGER NOT NULL,
+              created_at             INTEGER NOT NULL,
+              anchor_message_id      TEXT NOT NULL,
+              anchor_seq             INTEGER NOT NULL,
+              selected_seqs_json     TEXT NOT NULL,
+              title                  TEXT NOT NULL DEFAULT '',
+              is_public              INTEGER NOT NULL DEFAULT 0,
+              allowed_user_ids_json  TEXT NOT NULL DEFAULT '[]',
+              revoked_at             INTEGER,
+              document_json          TEXT NOT NULL,
+              content_sha256         TEXT NOT NULL,
+              message_count          INTEGER NOT NULL DEFAULT 0,
+              process_event_count    INTEGER NOT NULL DEFAULT 0
+            )"""
+        )
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_conversation_shares_thread "
+            "ON conversation_shares(thread_id, created_at DESC)"
+        )
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_conversation_shares_creator "
+            "ON conversation_shares(created_by)"
+        )
+
+
 def _ensure_thread_goal_schema(db: DatabasePool) -> None:
     """Session goal columns on threads (v26). Idempotent."""
     _ensure_column(db, "threads", "goal_objective", "TEXT")
@@ -2242,6 +2291,16 @@ def _apply_sqlite_migration(db: DatabasePool, version: int, path: Path) -> None:
         return
     if version == 26:
         _ensure_thread_goal_schema(db)
+        with db.connect() as conn:
+            conn.execute("UPDATE _schema_version SET version = ?", (version,))
+        return
+    if version == 27:
+        _ensure_goal_runtime_schema(db)
+        with db.connect() as conn:
+            conn.execute("UPDATE _schema_version SET version = ?", (version,))
+        return
+    if version == 28:
+        _ensure_conversation_shares_schema(db)
         with db.connect() as conn:
             conn.execute("UPDATE _schema_version SET version = ?", (version,))
         return

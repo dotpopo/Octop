@@ -578,7 +578,19 @@ class Gateway:
 
         text = getattr(message, "text", None)
         cmd = parse_slash(text if isinstance(text, str) else None)
-        if cmd is None or cmd.name not in ("stop", "cancel"):
+        if cmd is None:
+            return
+        if cmd.name == "goal":
+            # Setting, replacing, pausing, resuming or clearing a goal is an
+            # explicit reset of the running round, so interrupt it before the
+            # session lock. Read-only and budget verbs must not interrupt.
+            args = (cmd.args or "").strip()
+            if not args:
+                return
+            verb = args.split(" ", 1)[0].lower()
+            if verb in ("status", "show", "help", "max", "gate", "wall", "tokens"):
+                return
+        elif cmd.name not in ("stop", "cancel"):
             return
 
         agent_id = getattr(message, "tenant_id", None) or ""

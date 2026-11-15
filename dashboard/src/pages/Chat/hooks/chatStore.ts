@@ -1566,6 +1566,33 @@ function handleHarnessChunk(
     }
     return;
   }
+  if ((chunk as { type?: string }).type === "goal.receipt") {
+    const frame = chunk as unknown as {
+      thread_id?: string;
+      kind?: string;
+      stop_reason?: string;
+      body?: string;
+      objective?: string;
+      rounds?: number;
+      round?: number;
+    };
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent("octop:goal-receipt", {
+          detail: {
+            threadId: frame.thread_id ?? null,
+            kind: frame.kind ?? null,
+            stopReason: frame.stop_reason ?? null,
+            body: frame.body ?? null,
+            objective: frame.objective ?? null,
+            rounds: frame.rounds ?? null,
+            round: frame.round ?? null,
+          },
+        }),
+      );
+    }
+    return;
+  }
   const speaker = chunkSpeakerId(chunk, sessionHostAgentId(state, sessionId));
   if (sessionId && (state.isStreaming || speaker)) {
     touchStreamActivity(sessionId);
@@ -3500,6 +3527,18 @@ export async function sendTurn(
   state.streamId = "";
   state.streamBlockType = "";
   const trimmed = text.trim();
+  // goal.updated hub frames are not reliably delivered to this socket. For
+  // /goal commands only, re-read durable state at bounded checkpoints: after
+  // the command reply and after the first round settles. No polling.
+  if (typeof window !== "undefined" && trimmed.startsWith("/goal")) {
+    // Any /goal command reopens a previously dismissed progress window.
+    window.dispatchEvent(new CustomEvent("octop:goal-open"));
+    const sync = () =>
+      window.dispatchEvent(new CustomEvent("octop:goal-sync"));
+    window.setTimeout(sync, 400);
+    window.setTimeout(sync, 2_500);
+    window.setTimeout(sync, 7_000);
+  }
   const userTurns = state.messages.filter(
     (message) => message.role === "user",
   ).length;

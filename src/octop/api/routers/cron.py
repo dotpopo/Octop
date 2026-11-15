@@ -15,7 +15,7 @@ from octop.infra.cron.task_type import (
     require_cron_name,
     require_cron_prompt,
 )
-from octop.infra.cron.trigger import build_trigger
+from octop.infra.cron.trigger import build_trigger, enforce_min_interval
 from octop.infra.errors import ErrorCode, OctopError
 from octop.infra.utils.ulid import new_cron_id
 
@@ -135,6 +135,7 @@ async def create_cron(
 
     agent_row = require_agent_row(agent_id, user=user, as_user=None, server=server)
     _assert_cron_manage(agent_id=agent_id, agent_row=agent_row, user=user)
+    enforce_min_interval(body.trigger)
     prompt = require_cron_prompt(body.prompt)
     cron_id = new_cron_id()
     mcp_servers = (
@@ -194,6 +195,7 @@ async def patch_cron(
         raise OctopError(ErrorCode.NOT_FOUND, "cron job not found")
     _assert_cron_manage(agent_id=agent_id, agent_row=agent_row, user=user, row=existing)
     if body.trigger is not None:
+        enforce_min_interval(body.trigger)
         build_trigger(body.trigger)
     patch_fields = body.model_dump(exclude_unset=True)
     prompt = require_cron_prompt(body.prompt) if body.prompt is not None else None

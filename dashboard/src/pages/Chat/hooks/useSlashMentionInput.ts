@@ -159,7 +159,9 @@ export function useSlashMentionInput({
 
   const slashMenuItems = useMemo<SlashMenuItem[]>(() => {
     const commands = slashCommands.map((spec) => ({
-      command: spec.usage || `/${spec.name}`,
+      // Menu shows the short token. The full syntax belongs in the hint panel,
+      // never in the composer itself.
+      command: spec.command || `/${spec.name}`,
       label: labelFor(spec),
       icon: resolveSlashIcon(spec.icon),
       tone: spec.tone,
@@ -214,7 +216,8 @@ export function useSlashMentionInput({
       (c) =>
         c.command.toLowerCase().includes(query) ||
         c.label.toLowerCase().includes(query) ||
-        c.spec.name.includes(query),
+        c.spec.name.includes(query) ||
+        (c.spec.usage || "").toLowerCase().includes(query),
     );
   }, [text, slashMenuOpen, slashMenuItems]);
 

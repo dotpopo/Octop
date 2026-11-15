@@ -183,6 +183,7 @@ class CronDeliveryService:
                 thread_id=session.thread_id,
                 usage=usage.usage,
                 source="cron",
+                job_id=command.cron_id,
             )
         await self._gateway.push_session_text(
             session,

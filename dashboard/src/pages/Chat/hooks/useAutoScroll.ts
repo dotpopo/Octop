@@ -98,6 +98,8 @@ export interface UseAutoScrollReturn {
   resumeAutoScroll: () => void;
   armProgrammaticGuard: (ms?: number) => void;
   handleAtBottomChange: (bottom: boolean) => void;
+  /** Leave follow mode and stay there until the user returns to the bottom. */
+  suspendFollow: () => void;
 }
 
 // ─── hook ─────────────────────────────────────────────────────────────────────
@@ -132,6 +134,8 @@ export function useAutoScroll({
   /** True while the user is wheel/touch-scrolling past the bottom (refresh). */
   const bottomOverscrollIntentRef = useRef(false);
   const prevScrollTopRef = useRef(0);
+  /** Set by an explicit timeline/history gesture; cleared on a real return to bottom. */
+  const holdFreeModeRef = useRef(false);
 
   const [showScrollBtn, setShowScrollBtn] = useState(false);
   const [isFollowMode, setIsFollowMode] = useState(true);
@@ -191,6 +195,21 @@ export function useAutoScroll({
       rafRef.current = null;
     }
   }, []);
+
+  /**
+   * Browsing history / jumping from the turn rail must survive the follow
+   * pins that fire while older pages are prepended and streaming deps churn.
+   * Only a deliberate return to the bottom (or the ↓ button) clears the hold.
+   */
+  const suspendFollow = useCallback(() => {
+    holdFreeModeRef.current = true;
+    enterFreeMode();
+  }, [enterFreeMode]);
+
+  const resumeFollowIfAllowed = useCallback(() => {
+    if (holdFreeModeRef.current) return;
+    enterFollowMode();
+  }, [enterFollowMode]);
 
   const pinScrollerToBottom = useCallback(
     (scroller: HTMLElement, instant: boolean) => {
@@ -277,6 +296,8 @@ export function useAutoScroll({
 
   const scrollToBottom = useCallback(
     (instant = false, sync = false) => {
+      // Explicit "back to latest" always wins over a held free mode.
+      holdFreeModeRef.current = false;
       enterFollowMode();
       scrollToBottomInFollowMode(instant, sync);
     },
@@ -408,13 +429,15 @@ export function useAutoScroll({
         // earlier gesture. The resulting position is authoritative — inside the
         // bottom band counts as at the bottom, so drop the stale ↓ control.
         if (isAtBottom(FOLLOW_RESUME_THRESHOLD)) {
-          enterFollowMode();
+          resumeFollowIfAllowed();
         }
         return;
       }
 
       // Scrolling down / settled: only resume follow when truly near the end.
       if (isAtBottom(FOLLOW_RESUME_THRESHOLD)) {
+        // A real downward return to the bottom releases an explicit hold.
+        holdFreeModeRef.current = false;
         enterFollowMode();
       } else if (scrollModeRef.current === "free") {
         setShowScrollBtn(true);
@@ -427,7 +450,9 @@ export function useAutoScroll({
     const handleWheel = (e: WheelEvent): void => {
       if (e.deltaY < 0) {
         resetOverscroll();
-        enterFreeMode();
+        // An upward wheel is an explicit "browse history" intent. Hold free
+        // mode so a prepend cannot re-pin the view to the newest turn.
+        suspendFollow();
         // Already at top: scrollTop will not move — still load earlier.
         if (onNearTop && checkAtTop()) {
           onNearTop();
@@ -437,6 +462,7 @@ export function useAutoScroll({
       // Bottom overscroll refresh must work even under programmatic pin.
       if (e.deltaY > 0 && isAtBottom()) {
         if (!isProgrammaticRef.current && isAtBottom(FOLLOW_RESUME_THRESHOLD)) {
+          holdFreeModeRef.current = false;
           enterFollowMode();
         }
         accumulateOverscroll(e.deltaY);
@@ -460,7 +486,7 @@ export function useAutoScroll({
       touchLastY = y;
       if (dyFromStart > TOUCH_SCROLL_UP_THRESHOLD) {
         resetOverscroll();
-        enterFreeMode();
+        suspendFollow();
         // Finger pulls down at top → load earlier (scrollTop may already be 0).
         if (onNearTop && checkAtTop()) {
           onNearTop();
@@ -470,6 +496,7 @@ export function useAutoScroll({
       // Finger moves up → content scrolls down; when already at bottom, count
       // as overscroll toward refresh.
       if (dyStep > 0 && isAtBottom()) {
+        if (isAtBottom(FOLLOW_RESUME_THRESHOLD)) holdFreeModeRef.current = false;
         accumulateOverscroll(dyStep);
       }
     };
@@ -477,7 +504,7 @@ export function useAutoScroll({
     const handleTouchEnd = (): void => {
       setTimeout(() => {
         if (isAtBottom(FOLLOW_RESUME_THRESHOLD)) {
-          enterFollowMode();
+          resumeFollowIfAllowed();
         } else if (scrollModeRef.current === "free") {
           setShowScrollBtn(true);
           resetOverscroll();
@@ -499,7 +526,12 @@ export function useAutoScroll({
       // Re-check position — inside the bottom band counts as at the bottom, so
       // resume follow; only keep the ↓ control when genuinely away.
       if (isAtBottom(FOLLOW_RESUME_THRESHOLD)) {
-        enterFollowMode();
+        if (holdFreeModeRef.current) {
+          // A prepend/resize must not silently re-pin a held history view.
+          setShowScrollBtn(true);
+        } else {
+          enterFollowMode();
+        }
       } else {
         setShowScrollBtn(true);
       }
@@ -546,6 +578,8 @@ export function useAutoScroll({
     isAtBottom,
     enterFollowMode,
     enterFreeMode,
+    resumeFollowIfAllowed,
+    suspendFollow,
     onNearTop,
     nearTopThreshold,
     isAtTop,
@@ -563,5 +597,6 @@ export function useAutoScroll({
     resumeAutoScroll,
     armProgrammaticGuard,
     handleAtBottomChange,
+    suspendFollow,
   };
 }

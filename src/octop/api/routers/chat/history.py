@@ -14,7 +14,12 @@ from fastapi.responses import JSONResponse, Response
 from octop.api.common.agent import require_agent_row
 from octop.api.common.agent_workspace import resolve_agent_workspace_dir
 from octop.api.deps import current_user, get_server
-from octop.api.routers.chat.models import ForkThreadBody, RebindSessionBody, RenameThreadBody
+from octop.api.routers.chat.models import (
+    ForkThreadBody,
+    RebindSessionBody,
+    RenameThreadBody,
+    RollbackThreadBody,
+)
 from octop.api.routers.chat.serialize import (
     HISTORY_DEFAULT_LIMIT,
     _backfill_thread_projection,
@@ -26,6 +31,7 @@ from octop.infra.agents.security.hitl_session import parse_hitl_session_policy
 from octop.infra.agents.threads.artifact import thread_artifacts_payload
 from octop.infra.agents.threads.context_breakdown import SEGMENT_KEYS, compute_context_breakdown
 from octop.infra.agents.threads.fork import fork_dashboard_thread
+from octop.infra.agents.threads.rollback import rollback_thread_message
 from octop.infra.agents.workspace.dir import agent_facing_workspace_dir_from_config
 from octop.infra.errors import ErrorCode, OctopError
 from octop.infra.gateway.hitl.coordinator import (
@@ -51,21 +57,33 @@ def _hitl_policy_payload(row: Any) -> dict[str, Any]:
 
 
 def _goal_payload(row: Any) -> dict[str, Any] | None:
-    """Expose the active session goal to the dashboard (schema v26 columns)."""
+    """Expose the session goal using the domain's single canonical shape."""
+    from octop.infra.agents.goal.types import (  # noqa: PLC0415
+        GOAL_ACTIVATION,
+        GoalRuntime,
+        GoalState,
+    )
+
     objective = getattr(row, "goal_objective", None)
     phase = getattr(row, "goal_phase", None)
     if not objective or not phase:
         return None
-    return {
-        "objective": str(objective),
-        "phase": str(phase),
-        "rounds": int(getattr(row, "goal_rounds", 0) or 0),
-        "max_rounds": int(getattr(row, "goal_max_rounds", 20) or 20),
-        "revision": int(getattr(row, "goal_revision", 0) or 0),
-        "updated_at": int(getattr(row, "goal_updated_at", 0) or 0),
-        "remaining": str(getattr(row, "goal_remaining", "") or ""),
-        "last_reason": str(getattr(row, "goal_last_reason", "") or ""),
-    }
+    thread_id = str(row.thread_id)
+    state = GoalState(
+        thread_id=thread_id,
+        objective=str(objective),
+        phase=str(phase),
+        rounds=int(getattr(row, "goal_rounds", 0) or 0),
+        max_rounds=int(getattr(row, "goal_max_rounds", 0) or 0),
+        revision=int(getattr(row, "goal_revision", 0) or 0),
+        updated_at=int(getattr(row, "goal_updated_at", 0) or 0),
+        remaining=str(getattr(row, "goal_remaining", "") or ""),
+        last_reason=str(getattr(row, "goal_last_reason", "") or ""),
+        gate=str(getattr(row, "goal_gate", "") or ""),
+        runtime=GoalRuntime.from_json(getattr(row, "goal_runtime", None)),
+        armed=GOAL_ACTIVATION.is_armed(thread_id),
+    )
+    return state.as_dict()
 
 
 def _history_migration_payload(server: Any, *, agent_id: str, user_id: int) -> dict[str, Any]:
@@ -124,8 +142,13 @@ def _harness_agent(server: Any, agent_id: str) -> Any:
 
 
 def _require_thread(
-    server: Any, agent_id: str, thread_id: str, user: Any, as_user: int | None
+    server: Any,
+    agent_id: str,
+    thread_id: str,
+    user: Any,
+    as_user: int | None,
 ) -> Any:
+    """Ownership gate. ``as_user`` is an admin identity substitution."""
     require_agent_row(agent_id, user=user, as_user=as_user, server=server)
     row = server.app_runtime.gateway.thread_registry.get_thread(thread_id)
     if row is None or row.agent_id != agent_id:
@@ -541,6 +564,31 @@ async def cancel_thread_turn(
 
 
 @router.post(
+    "/agents/{agent_id}/threads/{thread_id}/rollback",
+    summary="Truncate a thread before an edited user message",
+)
+async def rollback_thread(
+    agent_id: str,
+    thread_id: str,
+    body: RollbackThreadBody,
+    request: Request,
+    as_user: int | None = None,
+    user: Any = Depends(current_user),
+    server: Any = Depends(get_server),
+) -> dict[str, Any]:
+    """Server-side half of edit-and-resend. Must run BEFORE the edited turn."""
+    _require_thread(server, agent_id, thread_id, user, as_user)
+    harness = server.app_runtime.agent_registry.get_agent(agent_id)
+    removed = await rollback_thread_message(
+        harness=harness,
+        thread_id=thread_id,
+        message_id=body.message_id,
+        thread_message_repo=server.services.thread_message_repo,
+    )
+    return {"thread_id": thread_id, "removed": removed}
+
+
+@router.post(
     "/agents/{agent_id}/threads/{thread_id}/fork",
     status_code=201,
     summary="Fork thread from an assistant message",
@@ -782,3 +830,4 @@ async def delete_thread(
             compacted = bool(await compact_now(agent_id))
         scheduled = not compacted
     return JSONResponse({"compacted": compacted, "scheduled": scheduled})
+

@@ -19,6 +19,7 @@ import {
 import { useKeepInVisualViewport } from "../../../hooks/useKeepInVisualViewport";
 import { useSlashCommands } from "../../../hooks/useSlashCommands";
 import SlashCommandMenu from "./SlashCommandMenu";
+import { GoalCommandHint } from "./GoalCommandRail";
 import { textAssistApi } from "../../../api/modules/textAssist";
 import type { ChatAttachment } from "../hooks/useChat";
 import type { ResolvedModel } from "../../../api/types";
@@ -993,6 +994,17 @@ const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(
               />
             </div>
           )}
+
+          {!slashMenuOpen && /^\/goal\s*$/.test(text.trim()) ? (
+            <GoalCommandHint
+              title={t("slash.goalHintTitle", "目标命令")}
+              body={t("slash.goalHintBody", "直接写目标内容，或选一个命令")}
+              onPick={(command) => {
+                setComposerText(command);
+                requestAnimationFrame(() => textareaRef.current?.focus());
+              }}
+            />
+          ) : null}
 
           <ChatInputActionsRow
             isMobile={isMobile}

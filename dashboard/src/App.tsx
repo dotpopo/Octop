@@ -18,6 +18,7 @@ import LoginPage from "./pages/Login";
 import OidcComplete from "./pages/Login/OidcComplete";
 import SetupPage from "./pages/Setup";
 import InvitePage from "./pages/Invite";
+import SharedConversation from "./pages/SharedConversation";
 import AuthGuard from "./components/AuthGuard";
 import OctopSpinner from "./components/OctopSpinner";
 import { AntdAppProvider } from "./components/AntdAppProvider";
@@ -137,6 +138,7 @@ function ThemedApp() {
             <Route path="/login/oidc/complete" element={<OidcComplete />} />
             <Route path="/setup" element={<SetupPage />} />
             <Route path="/invite" element={<InvitePage />} />
+            <Route path="/share/:token" element={<SharedConversation />} />
             <Route
               path="/*"
               element={

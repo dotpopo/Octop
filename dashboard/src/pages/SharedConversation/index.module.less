@@ -1,0 +1,197 @@
+.page {
+  /* The app shell pins html/body/#root to the viewport with
+     overflow:hidden. Without its own scroll container the snapshot is
+     clipped at the first screen, so give this page a bounded height
+     and let it scroll internally. */
+  height: 100%;
+  min-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  background: var(--fn-bg-page, #f5f6f8);
+  padding: 24px 16px 64px;
+}
+
+.badge {
+  max-width: 960px;
+  margin: 0 auto 16px;
+  font-weight: 600;
+  color: var(--fn-text-secondary, rgba(0, 0, 0, 0.65));
+}
+
+.container {
+  max-width: 960px;
+  margin: 0 auto;
+  background: var(--fn-bg-elevated, #fff);
+  border: 1px solid var(--fn-border, rgba(0, 0, 0, 0.08));
+  border-radius: 12px;
+  padding: 24px;
+}
+
+.state {
+  padding: 48px 0;
+  text-align: center;
+  color: var(--fn-text-secondary, rgba(0, 0, 0, 0.65));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.header {
+  border-bottom: 1px solid var(--fn-border, rgba(0, 0, 0, 0.08));
+  padding-bottom: 16px;
+  margin-bottom: 16px;
+}
+
+.title {
+  font-size: 22px;
+  margin: 0 0 12px;
+  word-break: break-word;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  color: var(--fn-text-secondary, rgba(0, 0, 0, 0.65));
+  font-size: 13px;
+}
+
+.notice {
+  padding: 10px 14px;
+  margin-bottom: 20px;
+  border-radius: 8px;
+  background: var(--fn-bg-subtle, rgba(0, 0, 0, 0.03));
+  color: var(--fn-text-secondary, rgba(0, 0, 0, 0.65));
+  font-size: 13px;
+}
+
+.messages {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.message {
+  border: 1px solid var(--fn-border, rgba(0, 0, 0, 0.08));
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+
+.messageHead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  color: var(--fn-text-tertiary, rgba(0, 0, 0, 0.45));
+  font-size: 12px;
+  margin-bottom: 8px;
+}
+
+.blocks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.blocks details,
+.event {
+  border: 1px solid var(--fn-border, rgba(0, 0, 0, 0.08));
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+
+.blocks summary,
+.event summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+pre.friendly,
+pre.raw {
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-x: auto;
+  background: var(--fn-bg-subtle, rgba(0, 0, 0, 0.03));
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 12px;
+  margin: 8px 0 0;
+}
+
+pre.friendly {
+  color: var(--fn-text-primary, rgba(0, 0, 0, 0.88));
+}
+
+pre.raw {
+  color: var(--fn-text-tertiary, rgba(0, 0, 0, 0.55));
+}
+
+.timeline {
+  margin-top: 28px;
+  border-top: 1px solid var(--fn-border, rgba(0, 0, 0, 0.08));
+  padding-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.event summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-weight: 400;
+}
+
+.eventSeq,
+.eventKind {
+  font-variant-numeric: tabular-nums;
+}
+
+.eventSummary {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.prose {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.7;
+  color: var(--fn-text-primary, rgba(0, 0, 0, 0.88));
+}
+
+.fold {
+  border: 1px solid var(--fn-border, rgba(0, 0, 0, 0.08));
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+
+.fold summary {
+  cursor: pointer;
+  font-weight: 500;
+}
+
+.toolName {
+  font-family: var(--fn-font-mono, ui-monospace, Consolas, monospace);
+  color: var(--fn-text-primary, rgba(0, 0, 0, 0.88));
+  margin-right: 10px;
+}
+
+.toolKind {
+  color: var(--fn-text-tertiary, rgba(0, 0, 0, 0.45));
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.foldLabel {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}

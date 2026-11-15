@@ -61,7 +61,9 @@ async def list_slash_commands(
     commands = [
         SlashCommandOut(
             name=spec.name,
-            command=spec.usage or spec.command,
+            # The dashboard treats ``command`` as the literal token to prefill
+            # or send. Full syntax stays in ``usage`` for the menu hint.
+            command=spec.command,
             aliases=list(spec.aliases),
             label_en=spec.label_en,
             label_zh=spec.label_zh,

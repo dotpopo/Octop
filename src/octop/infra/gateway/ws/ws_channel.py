@@ -277,6 +277,10 @@ class WebSocketChannel(BaseChannel):
             )
             current = message
             while True:
+                # A goal loop runs many rounds inside one WS turn. Refresh the
+                # hub timestamp each round so is_turn_active() does not treat a
+                # long but healthy run as stale and let control commands race.
+                self._hub.mark_turn_active(thread_id)
                 saw_tool_result = False
                 preempted = False
                 stream = processor.iter_goal_turn_chunks(current)

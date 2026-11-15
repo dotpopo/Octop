@@ -50,11 +50,13 @@ class ThreadRow:
     goal_objective: str | None = None
     goal_phase: str | None = None
     goal_rounds: int = 0
-    goal_max_rounds: int = 20
+    goal_max_rounds: int = 0
     goal_revision: int = 0
     goal_updated_at: int | None = None
     goal_remaining: str | None = None
     goal_last_reason: str | None = None
+    goal_gate: str | None = None
+    goal_runtime: str | None = None
 
     @classmethod
     def from_row(cls, r: DbRow) -> ThreadRow:
@@ -86,6 +88,8 @@ class ThreadRow:
             "goal_updated_at",
             "goal_remaining",
             "goal_last_reason",
+            "goal_gate",
+            "goal_runtime",
         ):
             try:
                 goal[column] = r[column]
@@ -112,11 +116,13 @@ class ThreadRow:
             goal_objective=str(goal["goal_objective"]) if goal["goal_objective"] else None,
             goal_phase=str(goal["goal_phase"]) if goal["goal_phase"] else None,
             goal_rounds=int(goal["goal_rounds"] or 0),
-            goal_max_rounds=int(goal["goal_max_rounds"] or 20),
+            goal_max_rounds=int(goal["goal_max_rounds"] or 0),
             goal_revision=int(goal["goal_revision"] or 0),
             goal_updated_at=int(goal["goal_updated_at"]) if goal["goal_updated_at"] else None,
             goal_remaining=str(goal["goal_remaining"]) if goal["goal_remaining"] else None,
             goal_last_reason=str(goal["goal_last_reason"]) if goal["goal_last_reason"] else None,
+            goal_gate=str(goal["goal_gate"]) if goal["goal_gate"] else None,
+            goal_runtime=str(goal["goal_runtime"]) if goal["goal_runtime"] else None,
         )
 
 
@@ -334,6 +340,8 @@ class ThreadRepo:
         goal_updated_at: int | None | object = ...,
         goal_remaining: str | None | object = ...,
         goal_last_reason: str | None | object = ...,
+        goal_gate: str | None | object = ...,
+        goal_runtime: str | None | object = ...,
     ) -> None:
         fields: list[str] = []
         params: list[object] = []
@@ -352,6 +360,8 @@ class ThreadRepo:
             ("goal_updated_at", goal_updated_at),
             ("goal_remaining", goal_remaining),
             ("goal_last_reason", goal_last_reason),
+            ("goal_gate", goal_gate),
+            ("goal_runtime", goal_runtime),
         ):
             if value is ...:
                 continue
@@ -390,7 +400,8 @@ class ThreadRepo:
                 "goal_remaining = ?, "
                 "goal_last_reason = ? "
                 "WHERE thread_id = ? AND goal_phase = 'active' "
-                "AND goal_revision = ? AND goal_rounds < goal_max_rounds",
+                "AND goal_revision = ? "
+                "AND (goal_max_rounds = 0 OR goal_rounds < goal_max_rounds)",
                 (now, remaining, reason, thread_id, expected_revision),
             )
             return int(getattr(cursor, "rowcount", 0) or 0) == 1

@@ -18,7 +18,7 @@ export const SLASH_FALLBACK_META: SlashFallbackMeta[] = [
     name: "goal",
     command: "/goal",
     aliases: [],
-    usage: "/goal [objective] | status | pause | resume | clear | max <n>",
+    usage: "/goal [objective] | status | pause | resume | wait <s> | clear | max <n> | gate <command> | wall <s> | tokens <n>",
     icon: "Target",
     tone: "amber",
     category: "core",

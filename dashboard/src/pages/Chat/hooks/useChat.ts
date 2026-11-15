@@ -12,6 +12,7 @@ import type {
 } from "../../../api/types";
 import type { HitlSessionPolicy } from "../../../api/types/hitl";
 import type { ThreadArtifact } from "../../../api/modules/octopThreads";
+import { octopThreadsApi } from "../../../api/modules/octopThreads";
 import * as chatStore from "./chatStore";
 import { shouldBlockHistoryRefresh } from "./wsResumeGate";
 import {
@@ -423,6 +424,7 @@ function convertCallEntries(entries: CallEntry[]): ChatMessage[] {
 
     return {
       id: entry.message_id || entry.entry_index || `call-${index}`,
+      seq: typeof entry.seq === "number" ? entry.seq : undefined,
       role:
         entry.role === "user"
           ? "user"
@@ -689,6 +691,7 @@ export function convertHistoryMessages(
     role: string;
     content: unknown;
     id?: string;
+    seq?: number;
     usage?: unknown;
     duration_ms?: number;
     timestamp?: number;
@@ -713,6 +716,7 @@ export function convertHistoryMessages(
     }
     return {
       message_id: message.id,
+      seq: message.seq,
       entry_index: `hist-${index}`,
       role: message.role,
       content: toHistoryContentBlocks(message.content),
@@ -1314,12 +1318,26 @@ export function useChat(
    * Mirrors the behaviour of Claude / ChatGPT "edit message".
    */
   const editAndResend = useCallback(
-    (
+    async (
       messageId: string,
       newText: string,
       _sessionKey: string,
       agentId: string,
     ) => {
+      // The server-side checkpoint must be truncated first. Otherwise the
+      // model still reads the original (wrong) wording on the next turn even
+      // though the local transcript already shows the edited text.
+      if (stableSessionId !== "__empty__" && stableSessionId) {
+        try {
+          await octopThreadsApi.rollback(
+            agentId,
+            stableSessionId,
+            messageId,
+          );
+        } catch (error) {
+          console.error("[editAndResend] server rollback failed", error);
+        }
+      }
       const clientId = chatStore.truncateAndReplaceUserMessage(
         stableSessionId,
         messageId,

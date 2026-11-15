@@ -1,0 +1,1 @@
+"""Immutable conversation share snapshots."""

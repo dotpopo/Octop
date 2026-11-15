@@ -76,6 +76,7 @@ export interface OctopThreadHistory {
     role: string;
     content: unknown;
     id?: string;
+    seq?: number;
     usage?: unknown;
     timestamp?: number;
     status?: string;
@@ -126,6 +127,26 @@ export interface GoalState {
   updated_at: number;
   remaining: string;
   last_reason: string;
+  gate?: string;
+  stop_reason?: string;
+  started_at?: number;
+  max_seconds?: number;
+  max_tokens?: number;
+  tokens_used?: number;
+  elapsed_seconds?: number;
+  no_progress?: number;
+  gate_failures?: number;
+  gate_attempts?: number;
+  goal_id?: string;
+  contract?: string;
+  current_step?: number;
+  plan?: string;
+  plan_round?: number;
+  next_action?: string;
+  waiting_kind?: string;
+  waiting_value?: string;
+  wait_until?: number;
+  armed?: boolean;
 }
 
 export interface OctopThreadPatch {
@@ -297,6 +318,14 @@ export const octopThreadsApi = {
         threadId,
       )}/fork`,
       { method: "POST", body: JSON.stringify(body) },
+    ),
+
+  rollback: (agentId: string, threadId: string, messageId: string) =>
+    request<{ thread_id: string; removed: number }>(
+      `/agents/${encodeURIComponent(agentId)}/threads/${encodeURIComponent(
+        threadId,
+      )}/rollback`,
+      { method: "POST", body: JSON.stringify({ message_id: messageId }) },
     ),
 
   markRead: (agentId: string, threadId: string) =>
