@@ -46,7 +46,12 @@ import { GoalCommandChip } from "./GoalCommandRail";
 import { isGoalInternalPrompt, parseGoalReceiptText } from "./goalCopy";
 import { MessageFileCard } from "./MessageFileCard";
 import AskQuestionCard from "./AskQuestionCard";
+import {
+  ConnectorAuthAction,
+  isConnectorAuthError,
+} from "./ConnectorAuthAction";
 import HitlApprovalCard from "./HitlApprovalCard";
+import { managedRunnerId } from "../../Experts/components/ManagedAvatarMark";
 import MessageSender, { ExpertMessageAvatar } from "./MessageSender";
 import { useCurrentUser } from "../../../hooks/useCurrentUser";
 import { useAgent } from "../../../context/AgentContext";
@@ -596,6 +601,23 @@ function MessageBubble({
   const navigate = useNavigate();
   const serverTimezone = useServerTimezone();
   const user = useCurrentUser();
+  const isOwnMessage =
+    message.author == null ||
+    (user != null && message.author.userId === user.id);
+  const authorName = accountDisplayName(
+    isOwnMessage
+      ? user
+      : {
+          display_name: message.author?.displayName,
+          username: message.author?.username,
+        },
+  );
+  const userAvatarUrl = isOwnMessage
+    ? user?.avatar_url
+    : message.author?.avatarUrl;
+  const userAvatarIcon = isOwnMessage
+    ? user?.avatar_icon
+    : message.author?.avatarIcon;
   const { agents, activeAgent } = useAgent();
   const isTeamRoom = isTeamAgent(activeAgent);
   const speakerId =
@@ -620,7 +642,7 @@ function MessageBubble({
     ? t("chat.teamHostHover", { name: activeAgent?.name || expert?.name || "" })
     : expert?.name;
   const avatarProfileId = isTeamHostSpeaker ? activeAgent?.agent_id : speakerId;
-  const userName = accountDisplayName(user);
+  const userName = authorName || accountDisplayName(user);
 
   const [isEditing, setIsEditing] = useState(false);
   const [editText, setEditText] = useState(message.content);
@@ -750,6 +772,8 @@ function MessageBubble({
     ? formatChatStreamError(errorSource, t)
     : textContent;
   const errorAction = isError ? chatStreamErrorAction(errorSource) : null;
+  const connectorAuthError =
+    isError && isConnectorAuthError(message.errorInfo?.code, errorSource);
   const attachments = message.attachments || [];
   const imageAttachments = attachments.filter(
     (attachment) =>
@@ -830,17 +854,19 @@ function MessageBubble({
     (isUser || groupPosition === "first" || groupPosition === "only") &&
     (isUser || showAvatar);
   const senderAvatar = !showSender ? null : isUser ? (
-    <MessageSender
-      name={userName}
-      avatar={
-        <ProfileAvatar
-          url={user?.avatar_url}
-          icon={user?.avatar_icon}
-          kind="user"
-          className={styles.msgUserAvatar}
-        />
-      }
-    />
+    <Tooltip title={userName || undefined} mouseEnterDelay={0.35}>
+      <MessageSender
+        name={userName}
+        avatar={
+          <ProfileAvatar
+            url={userAvatarUrl}
+            icon={userAvatarIcon}
+            kind="user"
+            className={styles.msgUserAvatar}
+          />
+        }
+      />
+    </Tooltip>
   ) : expert || avatarProfileId ? (
     <ExpertMessageAvatar
       name={expert?.name || avatarProfileId}
@@ -849,6 +875,7 @@ function MessageBubble({
       iconUrl={expert?.icon_url}
       tooltip={avatarTooltip}
       profileAgentId={avatarProfileId}
+      managedRunner={managedRunnerId(expert)}
     />
   ) : null;
 
@@ -978,8 +1005,18 @@ function MessageBubble({
                     ))}
                   </div>
                 )}
-                {(errorAction || onRegenerate) && (
+                {(errorAction || onRegenerate || connectorAuthError) && (
                   <div className={styles.errorActionRow}>
+                    {connectorAuthError ? (
+                      <ConnectorAuthAction
+                        details={message.errorInfo?.details}
+                        onAuthorized={
+                          onRegenerate
+                            ? () => onRegenerate(message.id)
+                            : undefined
+                        }
+                      />
+                    ) : null}
                     {errorAction?.fix === "disable_stream_usage" &&
                     onDisableStreamUsage ? (
                       <button
