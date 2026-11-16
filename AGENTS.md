@@ -394,11 +394,14 @@ Boundary rules are in [§5](#5-module-boundaries). Additionally:
 | Connectors & OAuth | `infra/connectors/catalog.json` (built-in metadata + i18n), `infra/connectors/`, `api/routers/connectors.py`; human list: `docs/connectors.md` |
 | OpenAPI tags and API intro | `api/openapi_meta.py` |
 | Human-readable API reference | `docs/api.md` |
+| Coding standards (review-time) | `CODING_STANDARDS.md` |
 | Dashboard UI rules + property tests | `docs/UI-SPEC.md`; run `npm run test:ui` (see `docs/agent-notes/bombadil.md`) |
 | SharedServices / RepoBundle | `infra/db/services.py` |
 | Branching & release | [§10](#10-change-workflow) Branching & release; `CONTRIBUTING.md`; `.cursor/skills/publish` |
 
 ## 10. Change workflow
+
+Steering stays short here. Judgment-level rules are in `CODING_STANDARDS.md`, read during review.
 
 1. **Clarify scope** — read relevant code/docs; confirm assumptions and ambiguities with the user (see [§1](#1-collaboration-principles)). If the behavior belongs to a runtime library, change that repo (see [Runtime libraries](#runtime-libraries)).
 2. **Hooks** — if this clone has not run `make install-hooks` yet, do it before committing (see [§6](#6-run-commands)). Pre-commit must stay green (`make all` + dashboard build).
