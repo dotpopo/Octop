@@ -8,6 +8,7 @@ duplicate rule from CODING_STANDARDS.md.
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -86,9 +87,7 @@ def check_team_templates() -> None:
     except Exception as exc:  # noqa: BLE001 - report, do not crash
         fail(f"cannot import team templates: {exc}")
         return
-    available = {
-        entry.name for entry in LIBRARY.iterdir() if (entry / "manifest.json").exists()
-    }
+    available = {entry.name for entry in LIBRARY.iterdir() if (entry / "manifest.json").exists()}
     for template in TEMPLATES:
         for slug in template.all_slugs():
             if slug not in available:
@@ -151,12 +150,55 @@ def check_docs() -> None:
             fail(f"missing documented file: {rel}")
 
 
+HISTORY_MARKERS = re.compile(
+    r"(已修|修复了|改回|改为|曾经|之前是|原来|已废弃|未建|不再使用"
+    r"|previously|used to|no longer|deprecated|fix for)"
+)
+
+
+def check_comment_archaeology() -> None:
+    """Comments describe the code. History belongs in the commit and the test name."""
+    try:
+        diff = subprocess.run(
+            [
+                "git",
+                "-C",
+                str(ROOT),
+                "diff",
+                "--cached",
+                "--unified=0",
+                "--",
+                "*.py",
+                "*.ts",
+                "*.tsx",
+                "*.less",
+                "*.css",
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        ).stdout
+    except OSError:
+        return
+    for line in diff.splitlines():
+        if not line.startswith("+") or line.startswith("+++"):
+            continue
+        text = line[1:].strip()
+        if not text.startswith(("#", "//", "/*", "*", "<!--", "--")):
+            continue
+        if "noqa" in text or "type: ignore" in text:
+            continue
+        if HISTORY_MARKERS.search(text):
+            fail(f"history-style comment: {text[:90]}")
+
+
 def main() -> int:
     check_manifests()
     check_team_templates()
     check_locale_parity()
     check_staged_paths()
     check_docs()
+    check_comment_archaeology()
     if failures:
         print(f"check-standards: {len(failures)} problem(s)")
         for item in failures:
