@@ -1468,6 +1468,17 @@
     "path_outside_root": "文件路径超出当前专家的存储根目录，无法读写。请改用存储根目录内的路径，或在专家设置中扩大存储根目录（Windows 上请显式指定盘符路径，例如 D:/octop-data）。"
   },
   "chat": {
+    "roster": {
+      "summon": "召唤专家",
+      "summonFailed": "召唤失败，请稍后重试",
+      "remove": "撤下 {{name}}",
+      "removeFailed": "撤下失败，已还原",
+      "pin": "置顶",
+      "unpin": "取消置顶",
+      "pinFailed": "置顶失败",
+      "full": "最多 {{max}} 位",
+      "allSummoned": "当前专家都在会话里了"
+    },
     "goal": {
       "phaseActive": "进行中",
       "phasePaused": "已暂停",

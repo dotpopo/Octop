@@ -29,6 +29,7 @@ import type { ChatAgentOption } from "./ExpertAgentAvatar";
 import type { AgentSubagentSummary } from "../../../api/modules/subagents";
 import MentionPickerMenu from "./MentionPickerMenu";
 import ChatInputPreviewBar from "./ChatInputPreviewBar";
+import ChatRosterChips from "./ChatRosterChips";
 import ChatInputActionsRow from "./ChatInputActionsRow";
 import ChatQueuedMessages from "./ChatQueuedMessages";
 import { useVoiceInput } from "../../../hooks/useVoiceInput";
@@ -886,6 +887,7 @@ const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(
               onSteer={onSteerQueued}
             />
           )}
+          <ChatRosterChips threadId={threadId} experts={availableExperts} />
           <ChatInputPreviewBar
             attachments={attachments}
             uploading={uploading}

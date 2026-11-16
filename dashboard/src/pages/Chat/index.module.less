@@ -470,3 +470,133 @@
   line-height: 1.6;
   color: var(--fn-text-secondary);
 }
+
+// Conversation roster: what stands in this thread, and one click to take it out.
+.rosterBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 2px 2px;
+}
+
+.rosterChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 220px;
+  height: 26px;
+  padding: 0 6px 0 5px;
+  border: 1px solid var(--fn-border-secondary);
+  border-radius: 999px;
+  background: var(--fn-bg-secondary);
+  color: var(--fn-text-primary);
+  font-size: 12px;
+}
+
+.rosterChipName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rosterChipIcon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--fn-text-tertiary);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--fn-bg-primary);
+    color: var(--fn-text-primary);
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.4;
+  }
+
+  &[data-pinned='1'] {
+    color: var(--fn-color-brand);
+  }
+}
+
+.rosterAdd {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px dashed var(--fn-border-secondary);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--fn-text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--fn-color-brand);
+    color: var(--fn-color-brand);
+  }
+}
+
+.rosterList {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 220px;
+  max-height: 260px;
+  overflow: auto;
+}
+
+.rosterOption {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+
+  &:hover {
+    background: var(--fn-bg-secondary);
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+}
+
+.rosterOptionName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rosterOptionHint {
+  flex: 0 0 auto;
+  color: var(--fn-text-tertiary);
+  font-size: 11px;
+}
+
+.rosterEmpty {
+  padding: 10px;
+  color: var(--fn-text-tertiary);
+  font-size: 12px;
+  text-align: center;
+}
