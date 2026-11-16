@@ -1,9 +1,18 @@
 import { always, eventually, now } from "@antithesishq/bombadil";
-import { extract } from "@antithesishq/bombadil/browser";
+import { actions, extract, registerCustomAction } from "@antithesishq/bombadil/browser";
 
 // Defaults give us the crashes we care about most: uncaught exceptions,
 // unhandled rejections, console errors and 4xx/5xx responses.
 export * from "@antithesishq/bombadil/browser/defaults";
+
+// The dashboard draws a splash before the login form. With no action that
+// always exists, Bombadil captures an empty action set at t=0 and exits with
+// "no actions available". This waits out the boot and is a no-op afterwards.
+const settle = registerCustomAction("settle", async (_document, _window) => {
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+});
+
+export const settleAction = actions(() => [settle()]);
 
 const rootChildren = extract(
   (state) => state.document.getElementById("root")?.childElementCount ?? 0,

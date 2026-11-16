@@ -15,11 +15,13 @@
 | `docs/UI-SPEC.md` | 属性对应的 UI 规范 |
 | `.bombadil/` | 本地 trace 输出，已 gitignore |
 
-依赖：`@antithesishq/bombadil`（devDependency，同时提供 TypeScript 类型）。
+依赖：**本机不装** `@antithesishq/bombadil`。Windows 上它只能提供类型、跑不了，
+已从 devDependencies 移除。跑测试的环境（云盒 / Docker / CI）里临时安装即可。
 
 ## 2. 跑一次
 
 ```bash
+# 只在 macOS / Linux 上有意义；Windows 上会在启动脚本处退出
 cd dashboard
 npm run test:ui
 # 覆盖被测地址
@@ -65,13 +67,42 @@ Linux、Nix、GitHub Actions、Docker），可执行产物只有 `aarch64-darwin
 
 ### 三条可选路径
 
-| 路径 | 代价 | 适用 |
+| 路径 | 代价 | 状态 |
 |---|---|---|
-| Docker | 安装 Docker Desktop；镜像 `antithesishq/bombadil:0.7.10`（发布页给的归档 684 MB） | Windows 上最省事，宿主系统无关 |
-| WSL + 系统依赖 | 一次性 apt 安装浏览器与库，需要 sudo 密码 | 已经有 WSL，愿意装依赖 |
-| GitHub Actions | 推送后由 `bombadil-action` 跑 | 本地没有可用环境时，唯一能真跑的路 |
+| box-simular 云盒（Ubuntu 24.04，自带 Chrome） | 一条 `curl` 装二进制 | **已跑通，见下** |
+| Docker | 安装 Docker Desktop；镜像 `antithesishq/bombadil:0.7.10` | 未验证 |
+| WSL + 系统依赖 | 一次性 apt 装浏览器与库，需要 sudo 密码 | 卡在缺 `libnss3` |
 
-### 路径 A：Docker
+### 路径 A：box-simular（当前可用）
+
+云盒是 Ubuntu 24.04 + `google-chrome`，无需 sudo、无需装依赖：
+
+```bash
+# box 内
+cd ~ && curl -fsSL -o bombadil \
+  https://github.com/antithesishq/bombadil/releases/download/v0.7.10/bombadil-x86_64-linux
+chmod +x bombadil && ./bombadil --version    # bombadil 0.7.10
+
+# 规格要能 import 到包：在 box 里装一份（约 12 MB，含类型）
+mkdir -p ~/bd && cd ~/bd && npm init -y >/dev/null && npm i @antithesishq/bombadil
+cp /path/to/specification.ts .
+
+# 被测地址：公网隧道或宿主地址都行
+./../bombadil browser test --headless --time-limit 60s \
+  --output-path /tmp/bd3 \
+  https://<your-tunnel>.trycloudflare.com spec.ts
+```
+
+2026-11-16 实测：60 秒完整探索登录页（输入模糊字符串、点击、刷新），**退出码 0，无属性违规**。
+
+注意两个只有真跑才会暴露的坑：
+
+1. **`no actions available`**。控制台先画启动屏，一两秒后才渲染登录表单。启动瞬间动作集为空，
+   Bombadil 直接退出（退出码 1）。规格里要有一个永远可用的动作，仓库的 `settleAction`
+   就是干这个的：等 1.5 秒，让页面渲染出来。
+2. **Cloudflare 临时隧道会过期**。换地址后重跑即可；不要把它写进 CI 配置。
+
+### 路径 B：Docker
 
 ```bash
 docker run --rm --network host \
@@ -82,7 +113,7 @@ docker run --rm --network host \
   --output-path /out/last http://host.docker.internal:8089 /spec/specification.ts
 ```
 
-### 路径 B：WSL（Linux 二进制，不是源码）
+### 路径 C：WSL
 
 ```bash
 # 1. 下载官方预编译二进制（11–17 MB，无需编译）
@@ -99,14 +130,10 @@ sudo apt-get update && sudo apt-get install -y chromium-browser
 
 # 3. 被测应用必须能从 WSL 访问。宿主服务要绑 0.0.0.0，不能用 127.0.0.1
 ip route | awk '/default/ {print $3}'    # 宿主地址，例如 172.17.208.1
-curl -s -o /dev/null -w '%{http_code}\n' http://172.17.208.1:8089/api/health
 ```
 
-实测记录（2026-11-16）：二进制在 WSL 里能跑（`bombadil 0.7.10`），WSL 也能访问绑
-`0.0.0.0` 的 8089。卡在第二步：WSL 缺 `libnss3.so`，而 `sudo` 需要密码。
-**所以本机还没跑过一次测试。**
-
-不要用 `--no-sandbox` 绕过依赖缺失，那是另一条安全债。
+WSL 上二进制能跑，但缺 `libnss3.so`，`sudo` 要密码，所以这条路没走完。既然云盒可用，
+本机不再保留 WSL 方案，相关文件已删除。
 
 ## 4. 写规格
 
