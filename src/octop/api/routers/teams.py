@@ -10,7 +10,6 @@ from pydantic import BaseModel, Field
 from octop.api.common.agent import assert_agent_owner
 from octop.api.deps import current_user, get_server
 from octop.infra.agents.manager import AgentCreateSpec
-from octop.infra.agents.teams.templates import TEMPLATES
 from octop.infra.agents.teams import (
     TEAM_KIND,
     TEAM_TEMPLATE_NAME,
@@ -18,6 +17,8 @@ from octop.infra.agents.teams import (
     is_team_agent,
     team_icon_url,
 )
+from octop.infra.agents.teams.composer import compose
+from octop.infra.agents.teams.templates import TEMPLATES
 from octop.infra.errors import ErrorCode, OctopError
 
 router = APIRouter()
@@ -134,6 +135,23 @@ async def team_template_files(
                     }
                 )
     return files
+
+
+class ComposeBody(BaseModel):
+    text: str = Field(min_length=1, max_length=400)
+
+
+@router.post("/teams/compose", summary="Suggest a team from one sentence")
+async def compose_team(
+    body: ComposeBody,
+    user: Any = Depends(current_user),
+    server: Any = Depends(get_server),
+) -> dict[str, Any]:
+    """A draft, not a team. Nothing is created until the caller confirms."""
+    catalog = server.expert_catalog
+    if catalog is None:
+        raise OctopError(ErrorCode.INTERNAL_ERROR, "expert catalog unavailable")
+    return compose(body.text, catalog)
 
 
 @router.get("/teams/templates", summary="List ready-made team templates")

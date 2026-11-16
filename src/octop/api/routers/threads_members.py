@@ -36,6 +36,10 @@ class PinBody(BaseModel):
     pinned: bool
 
 
+class BatchBody(BaseModel):
+    agent_ids: list[str] = Field(min_length=1, max_length=ROSTER_MAX)
+
+
 def _db(server: Any) -> Any:
     return server.services.db
 
@@ -105,6 +109,42 @@ async def summon_member(
             f"a thread holds at most {exc.limit} experts",
         ) from exc
     return {"member": member.to_api(), "already": already}
+
+
+@router.post(
+    "/threads/{thread_id}/members:batch",
+    summary="Summon several experts at once",
+)
+async def summon_batch(
+    thread_id: str,
+    body: BatchBody,
+    user: Any = Depends(current_user),
+    server: Any = Depends(get_server),
+) -> dict[str, Any]:
+    """Per-id outcome, so one bad expert does not sink the rest."""
+    _thread_row(server, thread_id, user)
+    repo = _repo(server)
+    added: list[dict[str, Any]] = []
+    skipped: list[dict[str, Any]] = []
+    failed: list[dict[str, str]] = []
+    for agent_id in body.agent_ids:
+        try:
+            _assert_agent_usable(server, agent_id, user)
+            member, already = repo.summon(
+                thread_id,
+                agent_id,
+                source="user",
+                added_by=int(user.id),
+                max_active=ROSTER_MAX,
+            )
+        except RosterFull:
+            failed.append({"id": agent_id, "code": ErrorCode.THREAD_ROSTER_FULL.value})
+            continue
+        except OctopError as exc:
+            failed.append({"id": agent_id, "code": exc.code.value})
+            continue
+        (skipped if already else added).append(member.to_api())
+    return {"added": added, "skipped": skipped, "failed": failed}
 
 
 @router.patch(
