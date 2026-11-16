@@ -1,0 +1,128 @@
+"""Repo invariants that no linter expresses.
+
+Run with `make check-standards`. Keep each check deterministic and cheap. When a
+check here becomes expressible as a lint or a test, move it there and delete the
+duplicate rule from CODING_STANDARDS.md.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+LIBRARY = ROOT / "src/octop/infra/agents/experts/library"
+BACKEND_LOCALES = ROOT / "src/octop/i18n"
+DASHBOARD_LOCALES = ROOT / "dashboard/src/locales"
+
+MANIFEST_KEYS = {
+    "id",
+    "label",
+    "description",
+    "welcome_message",
+    "icon_name",
+    "color",
+    "scene",
+    "prompt_files",
+}
+
+failures: list[str] = []
+
+
+def fail(message: str) -> None:
+    failures.append(message)
+
+
+def key_tree(node: object, prefix: str = "") -> set[str]:
+    out: set[str] = set()
+    if isinstance(node, dict):
+        for key, value in node.items():
+            path = f"{prefix}.{key}" if prefix else key
+            out.add(path)
+            out |= key_tree(value, path)
+    return out
+
+
+def check_manifests() -> None:
+    if not LIBRARY.exists():
+        fail(f"expert library missing: {LIBRARY}")
+        return
+    seen: set[str] = set()
+    for entry in sorted(LIBRARY.iterdir()):
+        if not entry.is_dir():
+            continue
+        manifest_path = entry / "manifest.json"
+        if not manifest_path.exists():
+            # Some library folders only carry skills/ or scripts/ payloads for
+            # market installs. A folder is an intended package only when it has
+            # content files, and that package must then have a manifest.
+            if any((entry / name).exists() for name in ("SOUL.md", "IDENTITY.md", "AGENTS.md")):
+                fail(f"{entry.name}: package content without manifest.json")
+            continue
+        try:
+            data = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as exc:
+            fail(f"{entry.name}: manifest.json is not valid JSON ({exc})")
+            continue
+        missing = MANIFEST_KEYS - set(data)
+        if missing:
+            fail(f"{entry.name}: manifest missing {sorted(missing)}")
+        if data.get("id") != entry.name:
+            fail(f"{entry.name}: manifest id is {data.get('id')!r}, directory says otherwise")
+        if entry.name in seen:
+            fail(f"{entry.name}: duplicate expert id")
+        seen.add(entry.name)
+        for rel in data.get("prompt_files") or []:
+            if not (entry / rel).exists():
+                fail(f"{entry.name}: prompt file {rel} missing")
+
+
+def check_team_templates() -> None:
+    sys.path.insert(0, str(ROOT / "src"))
+    try:
+        from octop.infra.agents.teams.templates import TEMPLATES
+    except Exception as exc:  # noqa: BLE001 - report, do not crash
+        fail(f"cannot import team templates: {exc}")
+        return
+    available = {
+        entry.name for entry in LIBRARY.iterdir() if (entry / "manifest.json").exists()
+    }
+    for template in TEMPLATES:
+        for slug in template.all_slugs():
+            if slug not in available:
+                fail(f"template {template.id}: unknown expert slug {slug!r}")
+
+
+def check_locale_parity() -> None:
+    for folder in (BACKEND_LOCALES, DASHBOARD_LOCALES):
+        zh = folder / "zh.json"
+        en = folder / "en.json"
+        if not zh.exists() or not en.exists():
+            fail(f"{folder}: zh.json and en.json must both exist")
+            continue
+        zh_keys = key_tree(json.loads(zh.read_text(encoding="utf-8")))
+        en_keys = key_tree(json.loads(en.read_text(encoding="utf-8")))
+        only_zh = sorted(zh_keys - en_keys)[:5]
+        only_en = sorted(en_keys - zh_keys)[:5]
+        if only_zh:
+            fail(f"{folder}: keys only in zh.json {only_zh}")
+        if only_en:
+            fail(f"{folder}: keys only in en.json {only_en}")
+
+
+def main() -> int:
+    check_manifests()
+    check_team_templates()
+    check_locale_parity()
+    if failures:
+        print(f"check-standards: {len(failures)} problem(s)")
+        for item in failures:
+            print(" -", item)
+        return 1
+    print("check-standards: ok")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

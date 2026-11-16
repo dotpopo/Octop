@@ -199,7 +199,7 @@ run-online:
 # ─── Quality (backend) ───────────────────────────────────────────────────────
 
 .PHONY: all
-all: format-all lint typecheck test
+all: format-all lint typecheck check-standards test
 
 .PHONY: lint
 lint:
@@ -218,6 +218,11 @@ format:
 typecheck:
 	@echo "[typecheck] mypy..."
 	$(RUN) mypy src/octop
+
+.PHONY: check-standards
+check-standards:
+	@echo "[check-standards] repo invariants..."
+	$(RUN) python scripts/check_standards.py
 
 .PHONY: test
 test:
