@@ -134,11 +134,29 @@ def check_staged_paths() -> None:
             fail(f"{path}: data/portable is a shipped dependency; never patch it")
 
 
+REQUIRED_DOCS = (
+    "CODING_STANDARDS.md",
+    "docs/UI-SPEC.md",
+    "docs/agent-notes/patterns.md",
+    "docs/agent-notes/local-dev.md",
+    "docs/agent-notes/bombadil.md",
+    "docs/agent-notes/tooling.md",
+)
+
+
+def check_docs() -> None:
+    """A pointer to a missing file is worse than no pointer."""
+    for rel in REQUIRED_DOCS:
+        if not (ROOT / rel).exists():
+            fail(f"missing documented file: {rel}")
+
+
 def main() -> int:
     check_manifests()
     check_team_templates()
     check_locale_parity()
     check_staged_paths()
+    check_docs()
     if failures:
         print(f"check-standards: {len(failures)} problem(s)")
         for item in failures:

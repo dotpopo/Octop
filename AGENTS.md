@@ -5,6 +5,7 @@ Steering for coding agents. Deliberately short: it sits in every context window.
 - Judgment rules, read at review: `CODING_STANDARDS.md`
 - Subsystem detail (i18n, migrations, timezone, cross-platform tests), read while implementing: `docs/agent-notes/patterns.md`
 - UI rules and property tests: `docs/UI-SPEC.md`, `docs/agent-notes/bombadil.md`
+- Which tool answers which question, and what already exists to reuse: `docs/agent-notes/tooling.md`
 
 ## 1. How to operate
 
@@ -123,6 +124,8 @@ Git hooks run `make all` plus a dashboard build on every commit. Do not bypass t
 | Running a second instance locally | `docs/agent-notes/local-dev.md` |
 | Coding standards (review) | `CODING_STANDARDS.md` |
 | UI spec and property tests | `docs/UI-SPEC.md`, `docs/agent-notes/bombadil.md` |
+| Code structure, callers, impact | `codegraph query`, `codegraph impact`; neighbourhoods via `graphify` |
+| Tool ladder and reuse registry | `docs/agent-notes/tooling.md` |
 | Branching and release | [§9](#9-change-workflow) and `CONTRIBUTING.md` |
 
 ## 9. Change workflow

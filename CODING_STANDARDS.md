@@ -188,10 +188,19 @@ A question you could answer by running something is not the human's question.
 - Prove freshness before verifying. A build that exits 0 can still serve an older chunk.
 - Path bans are read from the staged file list, so `git add -f` does not bypass them.
 
-## 17. Pointers
+## 17. Tool economy
+
+- Query before reading. `codegraph` answers callers and impact; `graphify` answers neighbourhoods. Reading the tree to find a symbol is the slow path.
+- A behavioural question gets a runtime probe. "Does the turn work" is `scripts/smoke_chat.py`, not a middleware trace.
+- Check the reuse registry before building an artifact. Every artifact names its refresh trigger; a stale one gets dated or deleted, not trusted.
+- Formalize at six or more states, three or more future touches, or the second bug of the same class. Generate the test from the transition table; hand-writing both guarantees drift.
+- Skills are tools. `retro`, `diagnosing-bugs`, `statechart`, `code-review`, `to-spec` exist so the work does not get re-derived.
+
+Full ladder and registry: `docs/agent-notes/tooling.md`.
+
+## 18. Pointers
 
 - Steering: `AGENTS.md`
 - Subsystem detail: `docs/agent-notes/patterns.md`
-- Product and interaction spec: `docs/专家/专家功能-技术设计与开发实施交接文档.md`
-- Hard contracts and acceptance commands: `docs/专家/00-硬契约.md`
 - UI rules and properties: `docs/UI-SPEC.md`, `docs/agent-notes/bombadil.md`
+- Tool ladder, reuse registry, formalization: `docs/agent-notes/tooling.md`
