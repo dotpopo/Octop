@@ -186,6 +186,7 @@ A question you could answer by running something is not the human's question.
 - Derived expectations beat literals. Read the migration list instead of writing a version
   number; read the catalog instead of writing a slug list.
 - Prove freshness before verifying. A build that exits 0 can still serve an older chunk.
+- Path bans are read from the staged file list, so `git add -f` does not bypass them.
 
 ## 17. Pointers
 

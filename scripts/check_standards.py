@@ -8,6 +8,7 @@ duplicate rule from CODING_STANDARDS.md.
 from __future__ import annotations
 
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -111,10 +112,33 @@ def check_locale_parity() -> None:
             fail(f"{folder}: keys only in en.json {only_en}")
 
 
+def check_staged_paths() -> None:
+    """Hard bans that are decidable from the staged file list.
+
+    CI checkouts have nothing staged, so this is a no-op there and a real gate
+    in the pre-commit hook.
+    """
+    try:
+        out = subprocess.run(
+            ["git", "-C", str(ROOT), "diff", "--cached", "--name-only", "--diff-filter=ACMR"],
+            capture_output=True,
+            text=True,
+            check=False,
+        ).stdout
+    except OSError:
+        return
+    for path in out.splitlines():
+        if path.startswith("src/octop/dashboard/"):
+            fail(f"{path}: built dashboard is generated; edit dashboard/ and rebuild")
+        if path.startswith("data/portable/"):
+            fail(f"{path}: data/portable is a shipped dependency; never patch it")
+
+
 def main() -> int:
     check_manifests()
     check_team_templates()
     check_locale_parity()
+    check_staged_paths()
     if failures:
         print(f"check-standards: {len(failures)} problem(s)")
         for item in failures:
