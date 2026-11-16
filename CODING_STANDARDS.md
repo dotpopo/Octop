@@ -112,7 +112,7 @@ an observation that distinguishes it, run that before a third fix.
 - Order commits so the sequence argues: failing check first, fix on top.
 - A change that cannot be checked is not ready; split it until it can.
 - Evidence lives in the commit and the test output. Acceptance happens once.
-- Speak mid-run only for a blocked premise or a conflicting decision.
+- Speak mid-run only when a destructive choice or a missing credential stops you.
 
 ## 11. Guard the context window
 
@@ -133,22 +133,30 @@ Before reporting a speedup, latency, or coverage: name what bounds it, and rule 
 measured something else. Write the decision before running. Report run count and spread.
 "Twice as fast" needs an answer to "why not four times".
 
-## 14. Do not block on the human
+## 14. Advance the task
 
-Reversible work proceeds. Ask only when the action is irreversible or the goal itself forks.
+If you can determine the right action and it moves the task forward, do it. Do not ask. Do not
+offer it as an option. Do not wait for a second confirmation.
 
-The test: can git or a file copy undo it, and does it serve the stated goal? Then do it, and say
-what you did.
+The default is action. Asking is the exception, and it has one trigger: the action is destructive
+and irreversible, or it needs credentials only the owner holds. Dropping data, force-pushing
+shared history, deploying to production, messaging a customer, spending money, using someone's
+secret.
 
-Never ask permission for:
+Everything else is yours to decide and execute:
 
-- moving a file where CI can see it, or a doc into the repo that owns it
-- adding the missing test, or fixing a red baseline
-- deleting a stale pointer, a dead helper, a resolved TODO
-- picking between equivalent options when one is already in the repo
-- bumping a dependency the task needs
+- the library, pattern, file layout, or naming
+- moving a file so tooling or CI can see it
+- adding the missing test, fixing a red baseline, deleting dead code or a stale pointer
+- installing a trusted dependency the task needs
+- updating docs, prompts, or configuration to match what the code does
+- refactoring that the task itself requires
 
-A question that costs a turn and returns no information is a defect, not caution.
+When the best option is unclear, take the one with the strongest evidence, do it, and say what you
+picked. A wrong call you can revert costs less than a question that stalls the work.
+
+Test before asking: would the answer change what I do next? If no, the question is noise. If yes,
+the answer is "do the better one", so do it.
 
 ## 15. Repo invariants
 

@@ -9,7 +9,7 @@ Steering for coding agents. Deliberately short: it sits in every context window.
 
 ## 1. How to operate
 
-1. **Decide reversible work yourself.** Ask only for irreversible actions (force-push, dropping data, deploy, anything a customer sees) or when the requirement forks the product. A question that an experiment could answer is not the user's to answer: run the experiment. Never offer a reversible action as an option.
+1. **Advance the task.** Do the thing you can determine: choose, move, fix, test, delete. Ask only for irreversible destruction or credentials you do not hold. A proposal that waits for approval is a defect, not caution.
 2. **Name the data shape before the logic.** If a change would grow an existing `if/else` chain by one more branch, or add a second boolean that must stay in sync with the first, stop and model the domain instead.
 3. **Smallest change that solves the problem.** Delete before adding. No abstraction with one caller, no config knob nobody asked for, no defensive branch for a state the boundary already rejected.
 4. **Validate at boundaries.** CLI args, config, HTTP bodies, WebSocket frames and third-party payloads get parsed once, at the edge. Inside, trust the types.
@@ -137,7 +137,7 @@ Git hooks run `make all` plus a dashboard build on every commit. Do not bypass t
 3. **Build the smallest unit.** One seam, one commit, one check.
 4. **Run the bar.** `make all`, or the target's commands directly when the shell has no make. Read the output, not the status code.
 5. **Commit the sequence.** Failing check first, fix on top, where practical. Each commit lands on its own.
-6. **Report once.** Evidence in the commit and the test output. No per-task report. Speak mid-run only for a blocked premise or a conflicting decision.
+6. **Report once.** Evidence in the commit and the test output. No per-task report. Speak mid-run only when a destructive choice or a missing credential stops you.
 
 ### Branching
 
