@@ -66,14 +66,16 @@ DEFAULT_MAX_ROUNDS = 30
 MAX_ROUNDS_CAP = 100
 # Hard ceiling that also applies to goals created before this change.
 ABSOLUTE_MAX_ROUNDS = 100
-ABSOLUTE_MAX_TOKENS = 2_000_000
 MAX_OBJECTIVE_CHARS = 4000
 MAX_GATE_CHARS = 2000
 
 DEFAULT_MAX_SECONDS = 1800
 MAX_SECONDS_CAP = 24 * 3600
 DEFAULT_GATE_TIMEOUT = 120
-DEFAULT_MAX_TOKENS = 500_000
+# Token budget is opt-in, mirroring ZCode's nullable goal tokenBudget. Rounds
+# and wall clock are the real guards; a token cap that counts every tool
+# iteration's re-sent context stops healthy work after one long round.
+DEFAULT_MAX_TOKENS = 0
 # Repeated identical output is a stall even when the text is non-empty
 # (the runaway kept replying "待用。" every round).
 NO_PROGRESS_LIMIT = 3

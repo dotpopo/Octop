@@ -7,6 +7,7 @@ thread row. Automatic round continuation lives in
 
 from __future__ import annotations
 
+import time
 from typing import TYPE_CHECKING
 
 from octop_harness.slash import SlashCommand, SlashSink
@@ -39,7 +40,7 @@ if TYPE_CHECKING:
 # a goal loop is streaming made /goal unusable for the entire run, because an
 # autonomous goal almost always has an active turn.
 _BUSY_GUARDED_VERBS = frozenset(
-    {"resume", "max", "gate", "wall", "tokens"}
+    {"max", "gate", "wall", "tokens"}
 )
 
 
@@ -176,7 +177,16 @@ async def cmd_goal(
     # Budget / gate changes are refused while a turn is streaming. Objective
     # replacement, pause and clear stay available so a running goal can always
     # be redirected or stopped.
-    if verb in _BUSY_GUARDED_VERBS and _turn_active(ctx, thread_id):
+    # Budget / gate changes are refused while a turn is streaming. The slash
+    # command itself always runs inside a turn, so the hub check alone made
+    # every budget command look busy; a goal that is merely ACTIVE is the real
+    # signal that another round is in flight.
+    turn_running = (
+        _turn_active(ctx, thread_id)
+        and state is not None
+        and state.phase == PHASE_ACTIVE
+    )
+    if verb in _BUSY_GUARDED_VERBS and turn_running:
         await say(tr("goal.busy", lang))
         return
 
@@ -193,13 +203,43 @@ async def cmd_goal(
         if state is None:
             await say(tr("goal.empty", lang))
             return
+        if state.phase == PHASE_COMPLETE:
+            await say(tr("goal.already_done", lang))
+            return
+        if state.max_rounds and state.rounds >= state.max_rounds:
+            await say(tr("goal.resume_no_budget", lang, max_rounds=state.max_rounds))
+            return
+        # Clear the terminal stop markers first, otherwise the window keeps
+        # rendering "safety limit reached" even though the goal is running again.
+        runtime = state.runtime
+        lifted_cap = False
+        if runtime.max_tokens and runtime.tokens_used >= runtime.max_tokens:
+            # Goals created under the old 500k default would re-block on the
+            # very next round. An explicit resume lifts an exhausted token cap;
+            # /goal tokens can put one back.
+            runtime = runtime.with_changes(max_tokens=0)
+            lifted_cap = True
+        # The wall clock is measured from started_at, so a goal resumed hours
+        # later trips "wall-clock budget exhausted" on its first check. Resume
+        # means "keep working now", so it opens a fresh window.
+        runtime = runtime.with_changes(started_at=int(time.time()))
+        store.set_runtime(
+            thread_id,
+            runtime.with_changes(
+                stop_reason="",
+                wrapup_done=0,
+                no_progress=0,
+                parse_failures=0,
+                transport_failures=0,
+            ),
+        )
         if state.phase != PHASE_ACTIVE:
             store.set_phase(thread_id, PHASE_ACTIVE, reason="resumed by user")
-        elif not state.armed:
-            # Durable phase is active but this process never armed it (restart).
-            GOAL_ACTIVATION.arm(thread_id)
+        GOAL_ACTIVATION.arm(thread_id)
         await _push(ctx, thread_id, store)
         await say(tr("goal.resumed", lang))
+        if lifted_cap:
+            await say(tr("goal.resume_cap_lifted", lang))
         return
 
     if verb == "clear":

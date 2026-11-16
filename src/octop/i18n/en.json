@@ -247,7 +247,9 @@
       "config_show": "Settings: max rounds {max_rounds}, token cap {tokens}, wall clock {wall}s, gate {gate}",
       "config_usage": "Usage: /goal config max=30 tokens=500000 wall=1800 (gate uses /goal gate)",
       "config_set": "Updated settings: {items}",
-      "config_none": "none"
+      "config_none": "none",
+      "resume_no_budget": "Round budget is exhausted ({max_rounds} rounds). Run /goal max <larger> first, then resume.",
+      "resume_cap_lifted": "The token cap was exhausted, so it has been lifted (set it again with /goal tokens <n>)."
     },
     "catalog": {
       "goal": {

@@ -304,12 +304,11 @@ export default function GoalFloatingPanel({
       })
     : roundLabel;
   const actions = phaseActions(phase, armed, Boolean(goal?.waiting_kind));
-  // Legacy goals created before the default cap existed can be far past it.
-  // They are disarmed and no longer running, but must not read as "in progress".
+  // Trust the backend's stop reason. Guessing from raw counters made a healthy
+  // goal read as "safety limit reached" as soon as one long round passed an old
+  // hard-coded ceiling.
   const safetyExceeded = Boolean(
-    goal
-    && goal.phase !== "complete"
-    && ((goal.rounds ?? 0) >= 100 || (goal.tokens_used ?? 0) >= 2_000_000),
+    goal && goal.phase !== "complete" && goal.stop_reason === "safety_limit",
   );
   const chip = safetyExceeded
     ? t("chat.goal.safetyChip")

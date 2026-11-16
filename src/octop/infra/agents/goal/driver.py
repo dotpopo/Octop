@@ -36,7 +36,6 @@ from octop.infra.agents.goal.judge import GoalJudge
 from octop.infra.agents.goal.store import GoalStore
 from octop.infra.agents.goal.types import (
     ABSOLUTE_MAX_ROUNDS,
-    ABSOLUTE_MAX_TOKENS,
     GOAL_ACTIVATION,
     GOAL_CONTROL_VERBS,
     GOAL_REPASTE_MIN_CHARS,
@@ -486,11 +485,12 @@ class GoalTurnDriver:
 
         text = (msg.text or "").strip()
         if text.startswith("/"):
-            # Only a fresh "/goal <objective>" kicks round 1. Control verbs never do.
+            # Only a fresh "/goal <objective>" kicks round 1. Control verbs never
+            # do, except resume: that one exists to start the next round.
             if not text.startswith("/goal"):
                 return None
             verb = text[len("/goal") :].strip().split(" ", 1)[0].lower()
-            if verb in GOAL_CONTROL_VERBS:
+            if verb in GOAL_CONTROL_VERBS and verb != "resume":
                 return None
 
         if not GOAL_ACTIVATION.is_armed(tid):
@@ -529,6 +529,8 @@ class GoalTurnDriver:
         # by the judge or treated as a completed conversational answer.
         if text.startswith("/goal"):
             verb = text[len("/goal"):].strip().split(" ", 1)[0].lower()
+            if verb == "resume":
+                return await self._resume_round(msg, goal, tid)
             if verb not in GOAL_CONTROL_VERBS:
                 return await self._kick_new_objective(msg, goal, tid)
 
@@ -731,14 +733,14 @@ class GoalTurnDriver:
             return None
 
         # 7. Four budgets. Cost is left to usage_log (no pricing table here).
-        # Hard ceiling also covers goals created when the default cap was 0.
-        if (
-            goal.rounds >= ABSOLUTE_MAX_ROUNDS
-            or runtime.tokens_used >= ABSOLUTE_MAX_TOKENS
-        ):
+        # Rounds are the only hard ceiling. A token ceiling cannot work here:
+        # every tool iteration re-sends the whole context, so a healthy research
+        # round legitimately burns tens of millions of input tokens. Token
+        # limits are opt-in via /goal tokens and never apply to round 1.
+        if goal.rounds >= ABSOLUTE_MAX_ROUNDS:
             await self._stop(
                 tid, goal, PHASE_BLOCKED, STOP_SAFETY_LIMIT,
-                "已达到安全上限（轮次或 token），自动停止以避免无限续跑。",
+                "已达到安全上限（轮次），自动停止以避免无限续跑。",
                 runtime,
             )
             return None
@@ -754,7 +756,11 @@ class GoalTurnDriver:
                 "wall-clock budget exhausted", runtime,
             )
             return None
-        if runtime.max_tokens and runtime.tokens_used >= runtime.max_tokens:
+        if (
+            runtime.max_tokens
+            and goal.rounds >= 2
+            and runtime.tokens_used >= runtime.max_tokens
+        ):
             await self._stop(
                 tid, goal, PHASE_BLOCKED, STOP_TOKEN_BUDGET,
                 "token budget exhausted", runtime,
@@ -889,6 +895,57 @@ class GoalTurnDriver:
         kick_meta = dict(kickoff.metadata or {})
         kick_meta["goal_kick"] = True
         return kickoff.model_copy(update={"metadata": kick_meta})
+
+    async def _resume_round(
+        self, msg: InboundMessage, goal: GoalState, tid: str
+    ) -> InboundMessage | None:
+        """`/goal resume` starts the next round instead of only flipping phase.
+
+        Previously the command cleared the blocked phase but nothing ran until
+        the user typed an unrelated message, so it looked like a no-op.
+        """
+        if tid in self._active_rounds:
+            # A round is already streaming; never start a second one.
+            await self._push_state(tid)
+            return None
+        if goal.max_rounds and goal.rounds >= goal.max_rounds:
+            await self._push_state(tid)
+            return None
+        if not self._store.bump_round(
+            tid,
+            expected_revision=goal.revision,
+            remaining="",
+            reason="resumed by user",
+        ):
+            return None
+        next_round = goal.rounds + 1
+        runtime = goal.runtime.with_changes(
+            round=next_round,
+            revision=goal.revision,
+            stop_reason="",
+            wrapup_done=0,
+            no_progress=0,
+            parse_failures=0,
+            transport_failures=0,
+        )
+        self._store.set_runtime(tid, runtime)
+        prompt = _CONTINUE_PROMPT.format(
+            contract=_contract_block(goal),
+            steps=_steps_block(goal, runtime),
+            current_step=runtime.current_step or 1,
+            next_action=runtime.next_action or "(none recorded)",
+            rounds=next_round,
+            max_rounds=goal.max_rounds,
+            remaining=goal.remaining or "(nothing specific recorded)",
+            reason="resumed by the user; continue from the current workspace state",
+        )
+        await self._push_state(tid)
+        await self._push_round(
+            tid, next_round, "resumed by the user", goal.remaining
+        )
+        self._active_rounds[tid] = (next_round, goal.revision)
+        self._active_goal_ids[tid] = runtime.goal_id
+        return self._continuation_message(msg, prompt, tid)
 
     async def _push_receipt(
         self,

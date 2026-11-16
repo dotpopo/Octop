@@ -247,7 +247,9 @@
       "config_show": "当前参数：轮次上限 {max_rounds} · token 上限 {tokens} · 墙钟 {wall}s · 门禁 {gate}",
       "config_usage": "用法：/goal config max=30 tokens=500000 wall=1800（可只改其中几项；门禁用 /goal gate）",
       "config_set": "已更新参数：{items}",
-      "config_none": "未设置"
+      "config_none": "未设置",
+      "resume_no_budget": "轮次预算已用完（{max_rounds} 轮），无法继续。先执行 /goal max <更大的轮次> 再恢复。",
+      "resume_cap_lifted": "原 token 上限已用完，已自动取消该上限（可用 /goal tokens <n> 重新设置）。"
     },
     "catalog": {
       "goal": {
