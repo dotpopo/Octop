@@ -9,7 +9,7 @@ Steering for coding agents. Deliberately short: it sits in every context window.
 
 ## 1. How to operate
 
-1. **Decide reversible work yourself.** Ask only for irreversible actions (force-push, dropping data, deploy, anything a customer sees) or when the requirement forks the product. A question that an experiment could answer is not the user's to answer: run the experiment.
+1. **Decide reversible work yourself.** Ask only for irreversible actions (force-push, dropping data, deploy, anything a customer sees) or when the requirement forks the product. A question that an experiment could answer is not the user's to answer: run the experiment. Never offer a reversible action as an option.
 2. **Name the data shape before the logic.** If a change would grow an existing `if/else` chain by one more branch, or add a second boolean that must stay in sync with the first, stop and model the domain instead.
 3. **Smallest change that solves the problem.** Delete before adding. No abstraction with one caller, no config knob nobody asked for, no defensive branch for a state the boundary already rejected.
 4. **Validate at boundaries.** CLI args, config, HTTP bodies, WebSocket frames and third-party payloads get parsed once, at the edge. Inside, trust the types.
@@ -127,6 +127,7 @@ Git hooks run `make all` plus a dashboard build on every commit. Do not bypass t
 | Code structure, callers, impact | `codegraph query`, `codegraph impact`; neighbourhoods via `graphify` |
 | Tool ladder and reuse registry | `docs/agent-notes/tooling.md` |
 | Verification tiers, and the formal-model rules | `docs/agent-notes/verification.md` |
+| Expert collaboration rules | `docs/agent-notes/contract.md` |
 | Branching and release | [§9](#9-change-workflow) and `CONTRIBUTING.md` |
 
 ## 9. Change workflow

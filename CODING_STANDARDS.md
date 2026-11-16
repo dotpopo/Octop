@@ -135,8 +135,20 @@ measured something else. Write the decision before running. Report run count and
 
 ## 14. Do not block on the human
 
-Reversible work proceeds. Pause for irreversible actions, or a product fork no experiment settles.
-A question you could answer by running something is not the human's question.
+Reversible work proceeds. Ask only when the action is irreversible or the goal itself forks.
+
+The test: can git or a file copy undo it, and does it serve the stated goal? Then do it, and say
+what you did.
+
+Never ask permission for:
+
+- moving a file where CI can see it, or a doc into the repo that owns it
+- adding the missing test, or fixing a red baseline
+- deleting a stale pointer, a dead helper, a resolved TODO
+- picking between equivalent options when one is already in the repo
+- bumping a dependency the task needs
+
+A question that costs a turn and returns no information is a defect, not caution.
 
 ## 15. Repo invariants
 
@@ -157,6 +169,7 @@ narrates what the code used to do.
 - **A fixed bug becomes a test.** The sentence explaining the fix is deleted in the same commit.
 - **A fact the index can answer is not written down.** Callers and impact: `codegraph`. Neighbourhoods: `graphify`. Behaviour: run it.
 - **No status annotations anywhere.** No "已修", "过期", "改为", "未建". The rule holds now, or the line goes.
+- **A pointer across repos is a defect.** If a rule must hold, the file lives where the check runs.
 - **Docs state the rule; checks state the truth.** A doc that claims a check exists, or a command that cannot run, is fixed or deleted; never reconciled by prose.
 
 `make check-standards` fails when a code comment, or one of the agent docs this repo owns,

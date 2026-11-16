@@ -141,6 +141,7 @@ REQUIRED_DOCS = (
     "docs/agent-notes/bombadil.md",
     "docs/agent-notes/tooling.md",
     "docs/agent-notes/verification.md",
+    "docs/agent-notes/contract.md",
 )
 
 
