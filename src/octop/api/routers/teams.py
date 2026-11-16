@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from octop.api.common.agent import assert_agent_owner
 from octop.api.deps import current_user, get_server
 from octop.infra.agents.manager import AgentCreateSpec
+from octop.infra.agents.teams.templates import TEMPLATES
 from octop.infra.agents.teams import (
     TEAM_KIND,
     TEAM_TEMPLATE_NAME,
@@ -133,6 +134,15 @@ async def team_template_files(
                     }
                 )
     return files
+
+
+@router.get("/teams/templates", summary="List ready-made team templates")
+async def list_team_templates(
+    user: Any = Depends(current_user),
+) -> dict[str, Any]:
+    """Template cards for the zero-decision path. Summoning one calls the
+    ordinary team create endpoint; no new entity type is introduced."""
+    return {"templates": [template.to_api() for template in TEMPLATES]}
 
 
 @router.get("/teams/{team_id}", summary="Get an expert team")
