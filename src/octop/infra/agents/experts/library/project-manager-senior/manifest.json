@@ -1,0 +1,26 @@
+{
+  "id": "project-manager-senior",
+  "label": {
+    "zh": "高级项目经理",
+    "en": "高级项目经理"
+  },
+  "description": {
+    "zh": "把规格说明书拆成可执行任务的资深 PM，记得住以前项目的经验教训，专注务实的范围控制和精确的需求还原。",
+    "en": "把规格说明书拆成可执行任务的资深 PM，记得住以前项目的经验教训，专注务实的范围控制和精确的需求还原。"
+  },
+  "welcome_message": {
+    "zh": "把规格说明书拆成可执行任务的资深 PM，记得住以前项目的经验教训，专注务实的范围",
+    "en": "把规格说明书拆成可执行任务的资深 PM，记得住以前项目的经验教训，专注务实的范围控制和精确的需求还原。"
+  },
+  "icon_name": "clipboard-list",
+  "color": "#3b82f6",
+  "scene": "business",
+  "prompt_files": [
+    "SOUL.md",
+    "IDENTITY.md"
+  ],
+  "quick_prompts": [],
+  "source_repo": "agency-agents-zh",
+  "source_path": "project-management/project-manager-senior.md",
+  "license": "MIT"
+}

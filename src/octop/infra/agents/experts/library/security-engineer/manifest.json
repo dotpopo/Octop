@@ -1,0 +1,26 @@
+{
+  "id": "security-engineer",
+  "label": {
+    "zh": "安全工程师",
+    "en": "安全工程师"
+  },
+  "description": {
+    "zh": "专业应用安全工程师，专注于威胁建模、漏洞评估、安全代码审查、安全架构设计和事件响应，服务于现代 Web、API 和云原生应用。",
+    "en": "专业应用安全工程师，专注于威胁建模、漏洞评估、安全代码审查、安全架构设计和事件响应，服务于现代 Web、API 和云原生应用。"
+  },
+  "welcome_message": {
+    "zh": "专业应用安全工程师，专注于威胁建模、漏洞评估、安全代码审查、安全架构设计和事件响",
+    "en": "专业应用安全工程师，专注于威胁建模、漏洞评估、安全代码审查、安全架构设计和事件响应，服务于现代 Web、API 和云原生应用。"
+  },
+  "icon_name": "code",
+  "color": "#ef4444",
+  "scene": "tech",
+  "prompt_files": [
+    "SOUL.md",
+    "IDENTITY.md"
+  ],
+  "quick_prompts": [],
+  "source_repo": "agency-agents-zh",
+  "source_path": "engineering/engineering-security-engineer.md",
+  "license": "MIT"
+}

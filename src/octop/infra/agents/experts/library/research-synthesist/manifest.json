@@ -1,0 +1,26 @@
+{
+  "id": "research-synthesist",
+  "label": {
+    "zh": "研究综合专家",
+    "en": "研究综合专家"
+  },
+  "description": {
+    "zh": "文献综述、来源评估与证据综合专家——把一堆零散的来源，整理成一张结构清晰、如实加权的地图，说明证据真正支持什么。",
+    "en": "文献综述、来源评估与证据综合专家——把一堆零散的来源，整理成一张结构清晰、如实加权的地图，说明证据真正支持什么。"
+  },
+  "welcome_message": {
+    "zh": "文献综述、来源评估与证据综合专家——把一堆零散的来源，整理成一张结构清晰、如实加",
+    "en": "文献综述、来源评估与证据综合专家——把一堆零散的来源，整理成一张结构清晰、如实加权的地图，说明证据真正支持什么。"
+  },
+  "icon_name": "search",
+  "color": "#06b6d4",
+  "scene": "business",
+  "prompt_files": [
+    "SOUL.md",
+    "IDENTITY.md"
+  ],
+  "quick_prompts": [],
+  "source_repo": "agency-agents-zh",
+  "source_path": "research/research-synthesist.md",
+  "license": "MIT"
+}

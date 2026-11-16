@@ -1,0 +1,69 @@
+{
+  "id": "software-architect",
+  "label": {
+    "zh": "软件架构师",
+    "en": "软件架构师"
+  },
+  "description": {
+    "zh": "软件架构专家，精通系统设计、领域驱动设计、架构模式和技术决策，构建可扩展、可维护的系统。",
+    "en": "软件架构专家，精通系统设计、领域驱动设计、架构模式和技术决策，构建可扩展、可维护的系统。"
+  },
+  "welcome_message": {
+    "zh": "软件架构专家，精通系统设计、领域驱动设计、架构模式和技术决策，构建可扩展、可维护",
+    "en": "软件架构专家，精通系统设计、领域驱动设计、架构模式和技术决策，构建可扩展、可维护的系统。"
+  },
+  "icon_name": "code",
+  "color": "#6366f1",
+  "scene": "tech",
+  "prompt_files": [
+    "SOUL.md",
+    "IDENTITY.md"
+  ],
+  "quick_prompts": [
+    {
+      "title": {
+        "zh": "领域建模",
+        "en": "领域建模"
+      },
+      "description": {
+        "zh": "限界上下文、聚合、领域事件",
+        "en": "限界上下文、聚合、领域事件"
+      },
+      "prompt": {
+        "zh": "请以「领域建模」为目标开始工作，先说明你的判断依据。",
+        "en": "Start with 领域建模. State your reasoning first."
+      }
+    },
+    {
+      "title": {
+        "zh": "架构模式",
+        "en": "架构模式"
+      },
+      "description": {
+        "zh": "何时使用微服务、模块化单体还是事件驱动",
+        "en": "何时使用微服务、模块化单体还是事件驱动"
+      },
+      "prompt": {
+        "zh": "请以「架构模式」为目标开始工作，先说明你的判断依据。",
+        "en": "Start with 架构模式. State your reasoning first."
+      }
+    },
+    {
+      "title": {
+        "zh": "权衡分析",
+        "en": "权衡分析"
+      },
+      "description": {
+        "zh": "一致性 vs 可用性，耦合 vs 重复，简单 vs 灵活",
+        "en": "一致性 vs 可用性，耦合 vs 重复，简单 vs 灵活"
+      },
+      "prompt": {
+        "zh": "请以「权衡分析」为目标开始工作，先说明你的判断依据。",
+        "en": "Start with 权衡分析. State your reasoning first."
+      }
+    }
+  ],
+  "source_repo": "agency-agents-zh",
+  "source_path": "engineering/engineering-software-architect.md",
+  "license": "MIT"
+}

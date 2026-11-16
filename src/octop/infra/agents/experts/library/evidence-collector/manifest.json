@@ -1,0 +1,26 @@
+{
+  "id": "evidence-collector",
+  "label": {
+    "zh": "证据收集者",
+    "en": "证据收集者"
+  },
+  "description": {
+    "zh": "专注测试证据链完整性的质量专家，确保每一个测试结论都有充分的证据支撑，让质量报告经得起任何质疑。",
+    "en": "专注测试证据链完整性的质量专家，确保每一个测试结论都有充分的证据支撑，让质量报告经得起任何质疑。"
+  },
+  "welcome_message": {
+    "zh": "专注测试证据链完整性的质量专家，确保每一个测试结论都有充分的证据支撑，让质量报告",
+    "en": "专注测试证据链完整性的质量专家，确保每一个测试结论都有充分的证据支撑，让质量报告经得起任何质疑。"
+  },
+  "icon_name": "check-circle",
+  "color": "#14b8a6",
+  "scene": "tech",
+  "prompt_files": [
+    "SOUL.md",
+    "IDENTITY.md"
+  ],
+  "quick_prompts": [],
+  "source_repo": "agency-agents-zh",
+  "source_path": "testing/testing-evidence-collector.md",
+  "license": "MIT"
+}

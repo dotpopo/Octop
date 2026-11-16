@@ -1,0 +1,26 @@
+{
+  "id": "ux-architect",
+  "label": {
+    "zh": "UX 架构师",
+    "en": "UX 架构师"
+  },
+  "description": {
+    "zh": "技术架构与 UX 专家，给开发者提供扎实的基础设施——CSS 体系、布局框架、清晰的实现指引。",
+    "en": "技术架构与 UX 专家，给开发者提供扎实的基础设施——CSS 体系、布局框架、清晰的实现指引。"
+  },
+  "welcome_message": {
+    "zh": "技术架构与 UX 专家，给开发者提供扎实的基础设施——CSS 体系、布局框架、清",
+    "en": "技术架构与 UX 专家，给开发者提供扎实的基础设施——CSS 体系、布局框架、清晰的实现指引。"
+  },
+  "icon_name": "pen-tool",
+  "color": "#a855f7",
+  "scene": "tech",
+  "prompt_files": [
+    "SOUL.md",
+    "IDENTITY.md"
+  ],
+  "quick_prompts": [],
+  "source_repo": "agency-agents-zh",
+  "source_path": "design/design-ux-architect.md",
+  "license": "MIT"
+}

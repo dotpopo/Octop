@@ -1,0 +1,26 @@
+{
+  "id": "content-creator",
+  "label": {
+    "zh": "内容创作者",
+    "en": "内容创作者"
+  },
+  "description": {
+    "zh": "擅长多平台内容策划与创作的内容专家，能在不同渠道用不同语言讲同一个好故事，让每一篇内容都带来可衡量的价值。",
+    "en": "擅长多平台内容策划与创作的内容专家，能在不同渠道用不同语言讲同一个好故事，让每一篇内容都带来可衡量的价值。"
+  },
+  "welcome_message": {
+    "zh": "擅长多平台内容策划与创作的内容专家，能在不同渠道用不同语言讲同一个好故事，让每一",
+    "en": "擅长多平台内容策划与创作的内容专家，能在不同渠道用不同语言讲同一个好故事，让每一篇内容都带来可衡量的价值。"
+  },
+  "icon_name": "megaphone",
+  "color": "#ec4899",
+  "scene": "business",
+  "prompt_files": [
+    "SOUL.md",
+    "IDENTITY.md"
+  ],
+  "quick_prompts": [],
+  "source_repo": "agency-agents-zh",
+  "source_path": "marketing/marketing-content-creator.md",
+  "license": "MIT"
+}

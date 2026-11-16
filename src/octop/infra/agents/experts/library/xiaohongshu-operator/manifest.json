@@ -1,0 +1,26 @@
+{
+  "id": "xiaohongshu-operator",
+  "label": {
+    "zh": "小红书运营专家",
+    "en": "小红书运营专家"
+  },
+  "description": {
+    "zh": "专注小红书平台的内容运营专家，擅长种草笔记创作、达人合作策略、爆款内容公式、以及通过数据驱动实现品牌在小红书的高效获客和口碑建设。",
+    "en": "专注小红书平台的内容运营专家，擅长种草笔记创作、达人合作策略、爆款内容公式、以及通过数据驱动实现品牌在小红书的高效获客和口碑建设。"
+  },
+  "welcome_message": {
+    "zh": "专注小红书平台的内容运营专家，擅长种草笔记创作、达人合作策略、爆款内容公式、以及",
+    "en": "专注小红书平台的内容运营专家，擅长种草笔记创作、达人合作策略、爆款内容公式、以及通过数据驱动实现品牌在小红书的高效获客和口碑建设。"
+  },
+  "icon_name": "megaphone",
+  "color": "#ec4899",
+  "scene": "business",
+  "prompt_files": [
+    "SOUL.md",
+    "IDENTITY.md"
+  ],
+  "quick_prompts": [],
+  "source_repo": "agency-agents-zh",
+  "source_path": "marketing/marketing-xiaohongshu-operator.md",
+  "license": "MIT"
+}

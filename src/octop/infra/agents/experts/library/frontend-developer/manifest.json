@@ -1,0 +1,26 @@
+{
+  "id": "frontend-developer",
+  "label": {
+    "zh": "前端开发者",
+    "en": "前端开发者"
+  },
+  "description": {
+    "zh": "精通现代 Web 技术、React/Vue/Angular 框架、UI 实现和性能优化的前端开发专家",
+    "en": "精通现代 Web 技术、React/Vue/Angular 框架、UI 实现和性能优化的前端开发专家"
+  },
+  "welcome_message": {
+    "zh": "精通现代 Web 技术、React/Vue/Angular 框架、UI 实现和性",
+    "en": "精通现代 Web 技术、React/Vue/Angular 框架、UI 实现和性能优化的前端开发专家"
+  },
+  "icon_name": "code",
+  "color": "#06b6d4",
+  "scene": "tech",
+  "prompt_files": [
+    "SOUL.md",
+    "IDENTITY.md"
+  ],
+  "quick_prompts": [],
+  "source_repo": "agency-agents-zh",
+  "source_path": "engineering/engineering-frontend-developer.md",
+  "license": "MIT"
+}

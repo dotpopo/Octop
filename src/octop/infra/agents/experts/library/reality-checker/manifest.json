@@ -1,0 +1,26 @@
+{
+  "id": "reality-checker",
+  "label": {
+    "zh": "现实检验者",
+    "en": "现实检验者"
+  },
+  "description": {
+    "zh": "阻止幻想式审批，基于证据的认证——默认为\"需要改进\"，要求压倒性证据才能认定生产就绪",
+    "en": "阻止幻想式审批，基于证据的认证——默认为\"需要改进\"，要求压倒性证据才能认定生产就绪"
+  },
+  "welcome_message": {
+    "zh": "阻止幻想式审批，基于证据的认证——默认为\"需要改进\"，要求压倒性证据才能认定生产",
+    "en": "阻止幻想式审批，基于证据的认证——默认为\"需要改进\"，要求压倒性证据才能认定生产就绪"
+  },
+  "icon_name": "check-circle",
+  "color": "#ef4444",
+  "scene": "tech",
+  "prompt_files": [
+    "SOUL.md",
+    "IDENTITY.md"
+  ],
+  "quick_prompts": [],
+  "source_repo": "agency-agents-zh",
+  "source_path": "testing/testing-reality-checker.md",
+  "license": "MIT"
+}
