@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from tests.unit.db.schema_version import LATEST_SCHEMA_VERSION
 import sqlite3
 from pathlib import Path
 
@@ -27,7 +28,7 @@ def test_published_experts_table_exists(db: SqlitePool) -> None:
         v = conn.execute("SELECT version FROM _schema_version").fetchone()[0]
         cols = {r["name"] for r in conn.execute("PRAGMA table_info(published_experts)").fetchall()}
     assert "published_experts" in names
-    assert v == 25
+    assert v == LATEST_SCHEMA_VERSION
     assert "published_expert_id" in cols
 
 

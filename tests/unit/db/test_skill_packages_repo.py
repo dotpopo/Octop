@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from tests.unit.db.schema_version import LATEST_SCHEMA_VERSION
 from pathlib import Path
 
 import pytest
@@ -28,7 +29,7 @@ def test_skill_packages_table_exists(db: SqlitePool) -> None:
         v = conn.execute("SELECT version FROM _schema_version").fetchone()[0]
         cols = {r["name"] for r in conn.execute("PRAGMA table_info(skill_packages)").fetchall()}
     assert "skill_packages" in names
-    assert v == 25
+    assert v == LATEST_SCHEMA_VERSION
     assert "skill_package_id" in cols
 
 
