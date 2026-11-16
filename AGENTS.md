@@ -120,6 +120,7 @@ Git hooks run `make all` plus a dashboard build on every commit. Do not bypass t
 | Workspace backend | `infra/backend/resolver.py`, `adapter.py` |
 | Connectors and OAuth | `infra/connectors/`, `api/routers/connectors.py` |
 | i18n, migrations, timezone, cross-platform tests | `docs/agent-notes/patterns.md` |
+| Running a second instance locally | `docs/agent-notes/local-dev.md` |
 | Coding standards (review) | `CODING_STANDARDS.md` |
 | UI spec and property tests | `docs/UI-SPEC.md`, `docs/agent-notes/bombadil.md` |
 | Branching and release | [§9](#9-change-workflow) and `CONTRIBUTING.md` |

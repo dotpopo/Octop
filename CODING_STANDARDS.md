@@ -112,6 +112,7 @@ Verify the artifact, not a proxy.
 | API behaves | the response body you read |
 | Chat works | `scripts/smoke_chat.py`, exit 0 plus the reply text |
 | UI renders | screenshot plus a measured value (width, count, class) |
+| UI renders your change | `python scripts/check_ui_artifact.py --marker <string>` |
 | Migration applied | `SELECT version FROM _schema_version` |
 | Import worked | `GET /api/experts` includes the new ids |
 | Nothing else broke | the test output you read |
@@ -175,7 +176,18 @@ A question you could answer by running something is not the human's question.
 - Importers read source repos only; attribution stays in `THIRD_PARTY_NOTICES.md`.
 - Two locale files, same key tree: `src/octop/i18n/{zh,en}.json` and `dashboard/src/locales/{zh,en}.json`.
 
-## 16. Pointers
+## 16. Guardrails
+
+- A rule without an execution point is a wish. Every new check gets a line in CI or the
+  pre-commit hook **in the same commit**. `make all` alone does not run in CI; CI calls
+  `lint`, `typecheck`, `test` separately, so a new target needs its own step.
+- The baseline stays green. A suite with known reds cannot report a new red. Fix the stale
+  assertion or delete it; never add a skip to get quiet.
+- Derived expectations beat literals. Read the migration list instead of writing a version
+  number; read the catalog instead of writing a slug list.
+- Prove freshness before verifying. A build that exits 0 can still serve an older chunk.
+
+## 17. Pointers
 
 - Steering: `AGENTS.md`
 - Subsystem detail: `docs/agent-notes/patterns.md`
