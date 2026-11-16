@@ -81,16 +81,26 @@ What this buys, concretely:
 - The test is exhaustive by construction, so "unreachable state" and "no way out" surface before production.
 - The next agent reuses the table instead of re-deriving the lifecycle from call sites.
 
-## 4. Skills are tools too
+## 4. Skill routing
 
-| Situation | Skill |
-|---|---|
-| End of a session, or a mistake repeated twice | `retro` |
-| A bug that survived one fix attempt | `diagnosing-bugs` |
-| A lifecycle with states and guards | `statechart` |
-| Multi-session feature with tickets | `to-spec`, `to-tickets`, `implement` |
-| Before merge | `code-review` |
-| A UI that must be judged visually | ego browser rules, then `web-page-visual-audit` |
-| Environment blocks the build | `windows-build-env-traps` |
+Two skill packs are installed: `mattpocock/skills` (engineering flow) and `pstack`
+(poteto's discipline). Route by the shape of the work, not by habit. One row, then go.
 
-Invoking none of these and doing it by hand is the expensive path, not the safe one.
+| Phase | Trigger | Use | Artifact |
+|---|---|---|---|
+| Plan | Cross-session, several tickets, or the requirement still forks | `to-spec` → `to-tickets` (wider: `wayfinder`) | spec or tickets with blocking edges |
+| Build | A ticket or spec exists | `implement` (add `tdd` only when a red-green loop is cheap) | runnable slice + commit |
+| Debug | One fix attempt failed, or the symptom contradicts the code | `diagnosing-bugs`; a repeat of the same mistake → `correct` | reproduction, root cause, guard |
+| State logic | ≥6 states, guards, or a third future touch | step table, then exhaustive sequences; `statechart` when actors interleave | table, diagram, generated test |
+| Formal model | Two writers, retry races, data loss on interleaving | `create-formal-verification-skill`, then `maintain-formal-verification-skill` after merges | verify skill plus a sync commit |
+| Design fork | Two options both defensible and the choice is expensive to reverse | `interrogate` | adversarial verdict |
+| Review | Before merge | `code-review` | standards axis + spec axis |
+| Ship | PR body or the final report | `pr`; poteto's writing rules | conclusion first, evidence attached |
+| Close | Session end, or the same lesson twice | `retro` | a check or a rule, never a paragraph |
+| Blocked | Build, network, or path denied | `windows-build-env-traps` | the deciding command |
+
+`poteto-mode` is the default style, not a step: short sentences, evidence per claim, decide
+reversible work without asking.
+
+**Skip the flow** for a single file, a single function, one config line, or prose. Do the edit,
+close it with one check. A process earns its cost only when it replaces more rework than it adds.

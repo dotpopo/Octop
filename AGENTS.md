@@ -126,6 +126,7 @@ Git hooks run `make all` plus a dashboard build on every commit. Do not bypass t
 | UI spec and property tests | `docs/UI-SPEC.md`, `docs/agent-notes/bombadil.md` |
 | Code structure, callers, impact | `codegraph query`, `codegraph impact`; neighbourhoods via `graphify` |
 | Tool ladder and reuse registry | `docs/agent-notes/tooling.md` |
+| Verification tiers, and the formal-model rules | `docs/agent-notes/verification.md` |
 | Branching and release | [§9](#9-change-workflow) and `CONTRIBUTING.md` |
 
 ## 9. Change workflow

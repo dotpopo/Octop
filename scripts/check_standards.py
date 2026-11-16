@@ -140,6 +140,7 @@ REQUIRED_DOCS = (
     "docs/agent-notes/local-dev.md",
     "docs/agent-notes/bombadil.md",
     "docs/agent-notes/tooling.md",
+    "docs/agent-notes/verification.md",
 )
 
 
