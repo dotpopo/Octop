@@ -127,7 +127,7 @@ Git hooks run `make all` plus a dashboard build on every commit. Do not bypass t
 | Code structure, callers, impact | `codegraph query`, `codegraph impact`; neighbourhoods via `graphify` |
 | Tool ladder and reuse registry | `docs/agent-notes/tooling.md` |
 | Verification tiers, and the formal-model rules | `docs/agent-notes/verification.md` |
-| Expert collaboration rules | `docs/agent-notes/contract.md` |
+| Expert collaboration | `docs/experts/`: design, start brief, contract |
 | Branching and release | [§9](#9-change-workflow) and `CONTRIBUTING.md` |
 
 ## 9. Change workflow

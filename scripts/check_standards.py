@@ -141,7 +141,10 @@ REQUIRED_DOCS = (
     "docs/agent-notes/bombadil.md",
     "docs/agent-notes/tooling.md",
     "docs/agent-notes/verification.md",
-    "docs/agent-notes/contract.md",
+    "docs/experts/README.md",
+    "docs/experts/design.md",
+    "docs/experts/start.md",
+    "docs/experts/contract.md",
 )
 
 
@@ -206,6 +209,7 @@ def check_doc_archaeology() -> None:
     """The docs state rules, not what the rules replaced."""
     targets = [ROOT / name for name in OWNED_DOCS]
     targets += sorted((ROOT / "docs/agent-notes").glob("*.md"))
+    targets += sorted((ROOT / "docs/experts").glob("*.md"))
     for path in targets:
         if not path.exists():
             continue
