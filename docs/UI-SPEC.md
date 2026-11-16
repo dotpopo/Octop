@@ -1,7 +1,7 @@
 # Octop Dashboard UI 规范
 
 这份文件是**可检查的约定**，不是审美偏好。每一条都对应一个能被自动化或人工复核的判据。
-改动 UI 前先读这里；改完后跑 `npm run test:ui`（见 `docs/agent-notes/bombadil.md`）。
+改动 UI 前先读这里。属性测试跑在 Linux 环境，见 `docs/agent-notes/bombadil.md`。
 
 ## 1. 视口
 

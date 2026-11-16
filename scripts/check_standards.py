@@ -193,6 +193,27 @@ def check_comment_archaeology() -> None:
             fail(f"history-style comment: {text[:90]}")
 
 
+DOC_HISTORY = re.compile(r"(之前是|曾经|已修|previously|used to|no longer)")
+
+OWNED_DOCS = (
+    "AGENTS.md",
+    "docs/UI-SPEC.md",
+)
+
+
+def check_doc_archaeology() -> None:
+    """The docs state rules, not what the rules replaced."""
+    targets = [ROOT / name for name in OWNED_DOCS]
+    targets += sorted((ROOT / "docs/agent-notes").glob("*.md"))
+    for path in targets:
+        if not path.exists():
+            continue
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if DOC_HISTORY.search(line):
+                rel = path.relative_to(ROOT).as_posix()
+                fail(f"{rel}:{number}: history-style wording: {line.strip()[:80]}")
+
+
 def main() -> int:
     check_manifests()
     check_team_templates()
@@ -200,6 +221,7 @@ def main() -> int:
     check_staged_paths()
     check_docs()
     check_comment_archaeology()
+    check_doc_archaeology()
     if failures:
         print(f"check-standards: {len(failures)} problem(s)")
         for item in failures:

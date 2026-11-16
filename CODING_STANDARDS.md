@@ -157,9 +157,10 @@ narrates what the code used to do.
 - **A fixed bug becomes a test.** The sentence explaining the fix is deleted in the same commit.
 - **A fact the index can answer is not written down.** Callers and impact: `codegraph`. Neighbourhoods: `graphify`. Behaviour: run it.
 - **No status annotations anywhere.** No "已修", "过期", "改为", "未建". The rule holds now, or the line goes.
-- **Docs state the rule; checks state the truth.** A doc that disagrees with a green check is deleted, not reconciled.
+- **Docs state the rule; checks state the truth.** A doc that claims a check exists, or a command that cannot run, is fixed or deleted; never reconciled by prose.
 
-`make check-standards` rejects a commit that adds a history-style comment.
+`make check-standards` fails when a code comment, or one of the agent docs this repo owns,
+carries history-style wording.
 
 ## 17. Tool economy
 

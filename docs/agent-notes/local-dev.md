@@ -1,7 +1,7 @@
 # Local development instance
 
 How to run a second Octop on the same machine without touching the one the user is
-using. Written from a session where five separate environment traps cost an hour.
+using. Five environment traps, each with the command that settles it.
 
 ## The shape
 

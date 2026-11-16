@@ -134,7 +134,7 @@ Git hooks run `make all` plus a dashboard build on every commit. Do not bypass t
 1. **Locate the owner.** Which repo, which layer. If the behavior belongs to a runtime library, change it there.
 2. **Reproduce or measure first.** A bug gets a failing check before the fix. A feature gets the shape it must satisfy.
 3. **Build the smallest unit.** One seam, one commit, one check.
-4. **Run the bar.** `make all` plus the checks your change touches. Read the output, not the status code.
+4. **Run the bar.** `make all`, or the target's commands directly when the shell has no make. Read the output, not the status code.
 5. **Commit the sequence.** Failing check first, fix on top, where practical. Each commit lands on its own.
 6. **Report once.** Evidence in the commit and the test output. No per-task report. Speak mid-run only for a blocked premise or a conflicting decision.
 

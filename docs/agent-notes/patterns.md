@@ -1,7 +1,6 @@
 # Implementation patterns
 
-Moved out of `AGENTS.md` so the steering file stays short. Read this while
-implementing a subsystem, not on every task. Content is unchanged.
+Read this while implementing a subsystem, not on every task.
 
 ## Module boundaries
 
