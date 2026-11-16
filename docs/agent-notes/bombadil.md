@@ -182,18 +182,31 @@ bombadil browser shrink --headless --trace .bombadil/last \
 
 修完再跑一次同样的命令，并**在报告里贴命令与退出码**。
 
-## 6. 登录态的限制（未解决）
+## 6. 登录后的页面（已跑通）
 
-`bombadil browser test` 自己拉起浏览器，应用里靠 `localStorage.auth_token` 鉴权，
-命令行只能传 `--header` 和 `--cookie`，没法预置 localStorage。所以默认只能测登录前的页面。
+命令行只有 `--header` / `--cookie`，应用却用 `localStorage.auth_token`。解法是一个 custom action：
 
-已经验证可行的两条路，都还没实现：
+```ts
+import token from "./token.txt" with { type: "text" };
+const signIn = registerCustomAction("signIn", async (_document, window) => {
+  window.localStorage.setItem("auth_token", token.trim());
+  window.location.href = "/chat";
+  await new Promise((resolve) => setTimeout(resolve, 2000));
+});
+export const signInAction = actions(() => [signIn()]);
+```
 
-1. 写一个 custom action：`registerCustomAction` 里 `localStorage.setItem("auth_token", ...)` 再
-   `location.href = "/chat"`，spec 里只导出这一个 action 加属性。
-2. `bombadil browser test-external --remote-debugger http://host:9222` 接管一个已登录的 Chromium。
+仓库里的 `dashboard/bombadil/specification.auth.ts` 就是这套。使用步骤：
 
-不要把 token 硬编码进仓库。
+1. 在测试环境本地生成 `dashboard/bombadil/token.txt`。内容是一个有效期有限的 access token。
+2. 这个文件已 gitignore，不要提交，也不要贴进报告。
+3. 用它替换运行命令里的规格文件名。
+
+2026-11-16 实测（云盒 + 隧道，`spec-auth.ts`）：60 秒，**exit 0**。trace 里 29 个 `/chat`
+状态、11 个具体会话状态、12 个 `/login` 状态；61 处 `violations` 字段全是空数组。
+这条路径覆盖了登录后页面，不是只在登录页空跑。
+
+另一条还没走的路是 `test-external --remote-debugger` 接管已登录浏览器。
 
 ## 7. 结论怎么写
 

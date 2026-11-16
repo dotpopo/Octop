@@ -127,3 +127,6 @@ scripts/lh_image_install_octop_tencentos.sh
 
 # Bombadil traces
 .bombadil/
+
+# Bombadil local auth token
+dashboard/bombadil/token.txt
