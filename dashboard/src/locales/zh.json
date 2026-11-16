@@ -1470,6 +1470,10 @@
   },
   "chat": {
     "roster": {
+      "selected": "已选 {{count}} 位",
+      "clear": "取消",
+      "confirm": "确认",
+      "partialFailed": "以下失败：{{names}}",
       "summon": "召唤专家",
       "summonFailed": "召唤失败，请稍后重试",
       "remove": "撤下 {{name}}",

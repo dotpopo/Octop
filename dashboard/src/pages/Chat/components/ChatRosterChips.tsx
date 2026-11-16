@@ -32,6 +32,8 @@ export default function ChatRosterChips({
   const [max, setMax] = useState(10);
   const [open, setOpen] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [confirming, setConfirming] = useState(false);
 
   const load = useCallback(async () => {
     if (!threadId) {
@@ -71,25 +73,38 @@ export default function ChatRosterChips({
     return out;
   }, [experts, memberIds]);
 
-  const summon = async (agentId: string) => {
-    if (!threadId) return;
-    setBusyId(agentId);
+  const toggle = (agentId: string) => {
+    setSelected((prev) =>
+      prev.includes(agentId) ? prev.filter((id) => id !== agentId) : [...prev, agentId],
+    );
+  };
+
+  const confirmSelection = async () => {
+    if (!threadId || selected.length === 0) return;
+    setConfirming(true);
     try {
-      const result = await threadMembersApi.summon(threadId, agentId);
-      setMembers((prev) =>
-        prev.some((m) => m.agent_id === agentId)
-          ? prev.map((m) => (m.agent_id === agentId ? result.member : m))
-          : [...prev, result.member],
-      );
+      const result = await threadMembersApi.summonBatch(threadId, selected);
+      setMembers((prev) => {
+        const next = [...prev];
+        for (const member of [...result.added, ...result.skipped]) {
+          const index = next.findIndex((m) => m.agent_id === member.agent_id);
+          if (index >= 0) next[index] = member;
+          else next.push(member);
+        }
+        return next;
+      });
+      if (result.failed.length) {
+        const names = result.failed.map(
+          (item) => known.get(item.id)?.name ?? item.id,
+        );
+        message.error(t("chat.roster.partialFailed", { names: names.join("、") }));
+      }
+      setSelected([]);
       setOpen(false);
-    } catch (error) {
-      const text =
-        error instanceof Error && error.message
-          ? error.message
-          : t("chat.roster.summonFailed");
-      message.error(text);
+    } catch {
+      message.error(t("chat.roster.summonFailed"));
     } finally {
-      setBusyId(null);
+      setConfirming(false);
     }
   };
 
@@ -127,35 +142,62 @@ export default function ChatRosterChips({
 
   if (!threadId || experts.length === 0) return null;
 
+  const capReached = members.length + selected.length >= max;
   const picker = (
     <div className={styles.rosterList}>
       {candidates.length === 0 ? (
         <div className={styles.rosterEmpty}>{t("chat.roster.allSummoned")}</div>
       ) : (
-        candidates.map((expert) => (
-          <button
-            key={expert.agent_id}
-            type="button"
-            className={styles.rosterOption}
-            data-agent-id={expert.agent_id}
-            disabled={busyId === expert.agent_id || members.length >= max}
-            onClick={() => void summon(expert.agent_id)}
-          >
-            <ExpertAgentAvatar
-              iconName={expert.icon_name}
-              iconUrl={expert.icon_url}
-              color={expert.color}
-              size={22}
-            />
-            <span className={styles.rosterOptionName}>{expert.name}</span>
-            {members.length >= max ? (
-              <span className={styles.rosterOptionHint}>
-                {t("chat.roster.full", { max })}
-              </span>
-            ) : null}
-          </button>
-        ))
+        candidates.map((expert) => {
+          const isSelected = selected.includes(expert.agent_id);
+          return (
+            <button
+              key={expert.agent_id}
+              type="button"
+              className={styles.rosterOption}
+              data-agent-id={expert.agent_id}
+              data-selected={isSelected ? "1" : undefined}
+              aria-pressed={isSelected}
+              disabled={!isSelected && capReached}
+              onClick={() => toggle(expert.agent_id)}
+            >
+              <ExpertAgentAvatar
+                iconName={expert.icon_name}
+                iconUrl={expert.icon_url}
+                color={expert.color}
+                size={22}
+              />
+              <span className={styles.rosterOptionName}>{expert.name}</span>
+              {!isSelected && capReached ? (
+                <span className={styles.rosterOptionHint}>
+                  {t("chat.roster.full", { max })}
+                </span>
+              ) : null}
+            </button>
+          );
+        })
       )}
+      <div className={styles.rosterFooter}>
+        <span className={styles.rosterCount}>
+          {t("chat.roster.selected", { count: selected.length })}
+        </span>
+        <button
+          type="button"
+          className={styles.rosterFooterGhost}
+          onClick={() => setSelected([])}
+          disabled={selected.length === 0}
+        >
+          {t("chat.roster.clear")}
+        </button>
+        <button
+          type="button"
+          className={styles.rosterFooterPrimary}
+          onClick={() => void confirmSelection()}
+          disabled={selected.length === 0 || confirming}
+        >
+          {t("chat.roster.confirm")}
+        </button>
+      </div>
     </div>
   );
 

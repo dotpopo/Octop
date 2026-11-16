@@ -1470,6 +1470,10 @@
   },
   "chat": {
     "roster": {
+      "selected": "{{count}} selected",
+      "clear": "Cancel",
+      "confirm": "Confirm",
+      "partialFailed": "Failed: {{names}}",
       "summon": "Summon expert",
       "summonFailed": "Summon failed, try again",
       "remove": "Stand down {{name}}",
