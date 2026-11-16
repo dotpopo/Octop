@@ -168,6 +168,7 @@ narrates what the code used to do.
 - Check the reuse registry before building an artifact. Every artifact names its refresh trigger.
 - Formalize at six or more states, three or more future touches, or the second bug of a class.
   Generate the test from the transition table; hand-writing both guarantees drift.
+  Shape: `tests/unit/db/test_thread_members_fsm.py`.
 - Skills are tools. `retro`, `diagnosing-bugs`, `statechart`, `code-review`, `to-spec` exist so
   the work is not re-derived. Routing: `docs/agent-notes/tooling.md`.
 

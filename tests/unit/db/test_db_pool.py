@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from tests.unit.db.schema_version import LATEST_SCHEMA_VERSION
 import os
 import sqlite3
 import threading
@@ -10,6 +9,7 @@ import time
 from pathlib import Path
 
 import pytest
+from tests.unit.db.schema_version import LATEST_SCHEMA_VERSION
 
 from octop.infra.db.migrate import run_migrations
 from octop.infra.db.pool import SqlitePool

@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from tests.unit.db.schema_version import LATEST_SCHEMA_VERSION
 from pathlib import Path
+
+from tests.unit.db.schema_version import LATEST_SCHEMA_VERSION
 
 from octop.infra.db.migrate import run_migrations
 from octop.infra.db.pool import SqlitePool
