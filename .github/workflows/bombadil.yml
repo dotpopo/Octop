@@ -1,0 +1,39 @@
+name: bombadil
+
+# Manual only. There is no push trigger on purpose: this repository has no
+# staging deployment the job can reach, and a scheduled job pointed at a dead
+# URL would look green while testing nothing.
+on:
+  workflow_dispatch:
+    inputs:
+      origin:
+        description: URL of a running Octop dashboard
+        required: true
+        type: string
+      time-limit:
+        description: How long to explore
+        required: false
+        default: 2m
+        type: string
+
+jobs:
+  ui-properties:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: antithesishq/bombadil-action@v2
+        with:
+          driver: browser
+          origin: ${{ inputs.origin }}
+          specification: ./dashboard/bombadil/specification.ts
+          time-limit: ${{ inputs.time-limit }}
+          exit-on-violation: true
+          output-path: bombadil-output
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bombadil-output
+          path: bombadil-output
+          if-no-files-found: ignore
