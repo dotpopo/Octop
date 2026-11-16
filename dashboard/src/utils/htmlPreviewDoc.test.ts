@@ -170,3 +170,12 @@ describe("storage key canonicalisation", () => {
     expect(win.localStorage.getItem("am-reply:srcdoc")).toBe("replies");
   });
 });
+
+describe("in-page anchors", () => {
+  it("injects a handler that scrolls instead of reloading the srcdoc frame", () => {
+    const doc = buildHtmlPreviewDocument(PAGE, {});
+    expect(doc).toContain("data-octop-html-anchors");
+    expect(doc).toContain("history.replaceState");
+    expect(doc).toContain('a[href]');
+  });
+});

@@ -1010,6 +1010,7 @@
 }
 
 .docCard {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -1038,6 +1039,26 @@
   align-items: flex-start;
   gap: 10px;
   min-width: 0;
+}
+
+// Card actions sit in the header but must not steal the filename's width.
+// Keep them out of flow and reveal on hover/focus.
+.docCardHeader > [data-kb-doc-actions] {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 2px;
+  border-radius: 6px;
+  background: var(--fn-bg-primary);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+
+.docCard:hover > .docCardHeader > [data-kb-doc-actions],
+.docCard:focus-within > .docCardHeader > [data-kb-doc-actions] {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .docFormatIcon,
@@ -1073,14 +1094,20 @@
   min-width: 0;
 }
 
-.docCardName {
+.docCardTitleRow .docCardName {
+  flex: 1 1 auto;
+  min-width: 0;
   overflow: hidden;
   color: var(--fn-text-primary);
   font-weight: 600;
   font-size: 13px;
   line-height: 1.35;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
 }
 
 .docExtBadge {
@@ -1902,6 +1929,8 @@
   padding: 16px;
   color: var(--fn-text-tertiary);
   font-size: 13px;
+}
+
 .moveHint {
   margin: 0 0 8px;
   font-size: 13px;

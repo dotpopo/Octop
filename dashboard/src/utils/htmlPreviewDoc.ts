@@ -74,12 +74,52 @@ function safeJson(value: Record<string, string>): string {
   return JSON.stringify(value ?? {}).replace(/</g, "\\u003c");
 }
 
+/**
+ * Keep in-page ``#anchor`` links inside the srcdoc frame.
+ *
+ * A fragment click in a ``srcdoc`` iframe navigates the frame to
+ * ``about:srcdoc#id``, which Chrome treats as a document reload: the preview
+ * flashes and loses its scroll position (a table-of-contents click can look
+ * like an endless refresh). Scroll the target ourselves and rewrite the hash
+ * with ``history.replaceState``, which never reloads.
+ */
+const ANCHOR_SHIM = `
+<script data-octop-html-anchors>
+(function () {
+  function jump(rawId) {
+    var id = rawId;
+    try { id = decodeURIComponent(rawId); } catch (e) {}
+    if (!id) return false;
+    var el = document.getElementById(id);
+    if (!el) {
+      var named = document.getElementsByName(id)[0];
+      el = named || null;
+    }
+    if (!el) return false;
+    try { el.scrollIntoView({ block: "start" }); } catch (e) { el.scrollIntoView(); }
+    try { history.replaceState(null, "", "#" + id); } catch (e) {}
+    return true;
+  }
+  document.addEventListener("click", function (event) {
+    if (event.defaultPrevented || event.button !== 0) return;
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    var node = event.target;
+    if (!node || node.nodeType !== 1) return;
+    var link = node.closest ? node.closest('a[href]') : null;
+    if (!link) return;
+    var href = link.getAttribute("href") || "";
+    if (href.charAt(0) !== "#") return;
+    if (jump(href.slice(1))) event.preventDefault();
+  }, true);
+})();
+</script>`;
+
 /** Inject the bridge right after ``<head>`` (or at the top as a fallback). */
 export function buildHtmlPreviewDocument(
   html: string,
   seed: Record<string, string>,
 ): string {
-  const shim = SHIM_TEMPLATE(safeJson(seed));
+  const shim = SHIM_TEMPLATE(safeJson(seed)) + ANCHOR_SHIM;
   const lower = html.toLowerCase();
 
   const headIdx = lower.indexOf("<head");
