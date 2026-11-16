@@ -79,3 +79,29 @@ def test_merge_keeps_actionable_hitl_required() -> None:
         [{"value": {"action_requests": [{"name": "ask_user_question", "args": {}}]}}],
     )
     assert events == [existing]
+
+
+def test_project_chunk_adapter_supports_both_harness_arities() -> None:
+    """Guard: a harness signature drift must not become a TypeError per turn."""
+    from octop.infra.gateway.hitl.stream_compat import _call_project_chunk
+
+    seen: dict[str, object] = {}
+
+    def old_style(self, chunk, splitter, history_ids):
+        seen["old"] = (chunk, splitter, history_ids)
+        return [{"type": "ok"}]
+
+    def new_style(self, chunk, splitter):
+        seen["new"] = (chunk, splitter)
+        return [{"type": "ok"}]
+
+    history = frozenset({"m1"})
+    assert _call_project_chunk(old_style, object(), {"c": 1}, "split", history) == [
+        {"type": "ok"}
+    ]
+    assert seen["old"] == ({"c": 1}, "split", history)
+
+    assert _call_project_chunk(new_style, object(), {"c": 1}, "split", history) == [
+        {"type": "ok"}
+    ]
+    assert seen["new"] == ({"c": 1}, "split")

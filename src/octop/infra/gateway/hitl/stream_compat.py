@@ -8,6 +8,7 @@ Octop and the dashboard leaves ``ask_user_question`` spinning.
 
 from __future__ import annotations
 
+import inspect
 from typing import Any
 
 from octop.infra.gateway.hitl.format import normalize_hitl_request
@@ -60,6 +61,25 @@ def merge_hitl_projection(
     return events
 
 
+def _call_project_chunk(
+    original: Any,
+    self: Any,
+    chunk: Any,
+    splitter: Any,
+    history_ids: Any,
+) -> list[dict[str, Any]]:
+    """Call the installed harness projection with only the params it declares.
+
+    Harness 1.0.8 calls ``_project_chunk(chunk, splitter, history_ids)``;
+    1.0.10 dropped the third parameter. Inspecting the real signature keeps
+    this patch from turning a version drift into a TypeError on every turn.
+    """
+    accepts_history = "history_ids" in inspect.signature(original).parameters
+    if accepts_history:
+        return original(self, chunk, splitter, history_ids)
+    return original(self, chunk, splitter)
+
+
 def install_harness_hitl_compat() -> None:
     """Patch harness stream projection so v2 interrupts become ``hitl_required``."""
     global _INSTALLED
@@ -75,9 +95,7 @@ def install_harness_hitl_compat() -> None:
         splitter: Any,
         history_ids: Any = frozenset(),
     ) -> list[dict[str, Any]]:
-        # ``history_ids`` carries the ids of already-checkpointed messages so the
-        # harness can drop re-delivered history; forward it verbatim.
-        events = original(self, chunk, splitter, history_ids)
+        events = _call_project_chunk(original, self, chunk, splitter, history_ids)
         if isinstance(chunk, dict):
             events = merge_hitl_projection(events, chunk.get("interrupts"))
         return events
