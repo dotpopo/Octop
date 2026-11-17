@@ -15,10 +15,7 @@ import re
 from pathlib import Path
 
 SOURCE = Path(r"D:/workplace/agents/bots/repos/agency-agents-zh")
-LIBRARY = (
-    Path(__file__).resolve().parents[1]
-    / "src/octop/infra/agents/experts/library"
-)
+LIBRARY = Path(__file__).resolve().parents[1] / "src/octop/infra/agents/experts/library"
 
 # (source path, slug, department). First batch: the members the team templates
 # and the intent composer need, not the whole 313-role catalogue.
@@ -27,7 +24,11 @@ CURATED: list[tuple[str, str, str]] = [
     ("engineering/engineering-frontend-developer.md", "frontend-developer", "engineering"),
     ("engineering/engineering-security-engineer.md", "security-engineer", "engineering"),
     ("design/design-ux-architect.md", "ux-architect", "design"),
-    ("project-management/project-manager-senior.md", "project-manager-senior", "project-management"),
+    (
+        "project-management/project-manager-senior.md",
+        "project-manager-senior",
+        "project-management",
+    ),
     ("product/product-manager.md", "product-manager", "product"),
     ("marketing/marketing-content-creator.md", "content-creator", "marketing"),
     ("marketing/marketing-xiaohongshu-operator.md", "xiaohongshu-operator", "marketing"),
@@ -50,13 +51,13 @@ ICON_BY_DEPT = {
 
 SCENE_BY_DEPT = {
     "engineering": "tech",
-    "design": "tech",
+    "design": "design",
     "testing": "tech",
-    "product": "business",
-    "project-management": "business",
-    "finance": "business",
-    "marketing": "business",
-    "research": "business",
+    "product": "tech",
+    "project-management": "tech",
+    "finance": "finance",
+    "marketing": "marketing",
+    "research": "academic",
 }
 
 COLOR_BY_NAME = {
@@ -102,7 +103,7 @@ def parse_role(text: str) -> tuple[dict[str, str], str]:
             continue
         key, value = line.split(":", 1)
         meta[key.strip()] = value.strip().strip('"').strip("'")
-    return meta, text[match.end():].strip()
+    return meta, text[match.end() :].strip()
 
 
 def split_sections(body: str) -> list[tuple[str, str]]:
@@ -129,27 +130,84 @@ def pick_section(sections: list[tuple[str, str]], *needles: str) -> str:
     return ""
 
 
-def quick_prompts(mission: str) -> list[dict[str, object]]:
-    out: list[dict[str, object]] = []
+FILLER_PROMPTS = (
+    ("上手诊断", "Diagnose", "先给出现状判断与下一步", "touchpoints"),
+    ("给出方案", "Plan", "列出可执行步骤与取舍", "list-checks"),
+    ("检查风险", "Check risks", "指出最容易出问题的点", "shield-alert"),
+    ("快速复盘", "Review", "用三条说清做成了什么", "clipboard-check"),
+    ("找一个反例", "Find a counterexample", "给出一个能推翻当前判断的例子", "search"),
+    ("写交接说明", "Write a handover", "让下一位接手的人能直接开始", "notebook-pen"),
+)
+
+CARD_ICONS = ("target", "list-checks", "shield-alert", "sparkles", "compass", "flask-conical")
+CARD_COLORS = ("#eef2ff", "#ecfdf5", "#fef3c7", "#fdf2f8", "#eff6ff", "#f5f3ff")
+
+
+def quick_prompts(mission: str, en_name: str) -> list[dict[str, object]]:
+    pairs: list[tuple[str, str, str]] = []
     for line in mission.splitlines():
         found = NUMBERED.match(line)
         if not found:
             continue
-        title = found.group(1).strip()
-        detail = found.group(2).strip()
+        title = found.group(1).strip()[:24]
+        detail = found.group(2).strip()[:60] or title
+        if any(title == item[0] for item in pairs):
+            continue
+        pairs.append((title, detail, "mission"))
+        if len(pairs) == 3:
+            break
+    for title, en_title, detail, _icon in FILLER_PROMPTS:
+        if len(pairs) == 6:
+            break
+        if any(title == item[0] for item in pairs):
+            continue
+        pairs.append((title, detail, en_title))
+
+    out: list[dict[str, object]] = []
+    for index, (title, detail, kind) in enumerate(pairs):
+        en_title = kind if kind not in ("mission",) else f"Focus {index + 1}"
         out.append(
             {
-                "title": {"zh": title[:24], "en": title[:24]},
-                "description": {"zh": detail[:60] or title, "en": detail[:60] or title},
-                "prompt": {
-                    "zh": f"请以「{title}」为目标开始工作，先说明你的判断依据。",
-                    "en": f"Start with {title}. State your reasoning first.",
+                "title": {"zh": title, "en": en_title},
+                "description": {
+                    "zh": detail,
+                    "en": f"{en_name}: {en_title.lower()} first, then the steps.",
                 },
+                "prompt": {
+                    "zh": f"请以「{title}」为目标开始工作，先说明判断依据再给步骤。",
+                    "en": (
+                        f"Act as {en_name}. {en_title} first: state the reasoning, "
+                        "then the concrete steps."
+                    ),
+                },
+                "icon_name": CARD_ICONS[index % len(CARD_ICONS)],
+                "color": CARD_COLORS[index % len(CARD_COLORS)],
             }
         )
-        if len(out) == 3:
-            break
     return out
+
+
+def task_examples(mission: str, name: str, en_name: str) -> dict[str, list[str]]:
+    focus = []
+    for line in mission.splitlines():
+        found = NUMBERED.match(line)
+        if found:
+            focus.append(found.group(1).strip()[:20])
+        if len(focus) == 1:
+            break
+    topic = focus[0] if focus else name
+    return {
+        "zh": [
+            f"每天「09:00」推进「{topic}」，说明进展与下一步",
+            f"每周一「10:00」汇总与「{topic}」相关的风险，列出待决事项",
+            f"每周五「17:00」复盘本周「{name}」的产出",
+        ],
+        "en": [
+            f"Every day at 09:00, advance {en_name} work and name the next step",
+            f"Every Monday at 10:00, list open risks and decisions for {en_name}",
+            f"Every Friday at 17:00, review what {en_name} shipped this week",
+        ],
+    }
 
 
 def build(meta: dict[str, str], body: str, slug: str, dept: str) -> dict[str, object]:
@@ -159,18 +217,20 @@ def build(meta: dict[str, str], body: str, slug: str, dept: str) -> dict[str, ob
     if not mission:
         mission = "\n\n".join(content for _, content in sections[:2])
     name = meta.get("name") or slug
+    en_name = " ".join(part.capitalize() for part in slug.split("-"))
     description = meta.get("description") or name
     color = COLOR_BY_NAME.get((meta.get("color") or "").lower(), DEPT_COLOR[dept])
     return {
         "id": slug,
-        "label": {"zh": name, "en": name},
-        "description": {"zh": description, "en": description},
-        "welcome_message": {"zh": description[:40], "en": description[:80]},
+        "label": {"zh": name, "en": en_name},
+        "description": {"zh": description, "en": f"{en_name} for {SCENE_BY_DEPT[dept]} work."},
+        "welcome_message": {"zh": description[:40], "en": f"Tell me what you need from {en_name}."},
         "icon_name": ICON_BY_DEPT[dept],
         "color": color,
         "scene": SCENE_BY_DEPT[dept],
         "prompt_files": ["SOUL.md", "IDENTITY.md"],
-        "quick_prompts": quick_prompts(mission),
+        "quick_prompts": quick_prompts(mission, en_name),
+        "task_examples": task_examples(mission, name, en_name),
         "source_repo": "agency-agents-zh",
         "source_path": meta.get("_source_path", ""),
         "license": "MIT",

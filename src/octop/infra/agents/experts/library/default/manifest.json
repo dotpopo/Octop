@@ -14,7 +14,7 @@
   },
   "icon_name": "home",
   "color": "#6c757d",
-  "scene": "general",
+  "scene": "",
   "prompt_files": [
     "AGENTS.md"
   ],

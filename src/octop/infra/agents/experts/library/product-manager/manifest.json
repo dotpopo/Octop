@@ -2,24 +2,133 @@
   "id": "product-manager",
   "label": {
     "zh": "产品经理（PM）",
-    "en": "产品经理（PM）"
+    "en": "Product Manager"
   },
   "description": {
     "zh": "全局型产品负责人，掌控产品全生命周期——从需求发现、战略规划到路线图制定、干系人对齐、GTM 落地与结果度量。在商业目标、用户需求与技术现实之间架起桥梁，确保在正确的时间交付正确的产品。",
-    "en": "全局型产品负责人，掌控产品全生命周期——从需求发现、战略规划到路线图制定、干系人对齐、GTM 落地与结果度量。在商业目标、用户需求与技术现实之间架起桥梁，确保在正确的时间交付正确的产品。"
+    "en": "Product Manager for tech work."
   },
   "welcome_message": {
     "zh": "全局型产品负责人，掌控产品全生命周期——从需求发现、战略规划到路线图制定、干系人",
-    "en": "全局型产品负责人，掌控产品全生命周期——从需求发现、战略规划到路线图制定、干系人对齐、GTM 落地与结果度量。在商业目标、用户需求与技术现实之间架起桥梁，确保在"
+    "en": "Tell me what you need from Product Manager."
   },
   "icon_name": "package",
   "color": "#3b82f6",
-  "scene": "business",
+  "scene": "tech",
   "prompt_files": [
     "SOUL.md",
     "IDENTITY.md"
   ],
-  "quick_prompts": [],
+  "quick_prompts": [
+    {
+      "title": {
+        "zh": "上手诊断",
+        "en": "Diagnose"
+      },
+      "description": {
+        "zh": "先给出现状判断与下一步",
+        "en": "Product Manager: diagnose first, then the steps."
+      },
+      "prompt": {
+        "zh": "请以「上手诊断」为目标开始工作，先说明判断依据再给步骤。",
+        "en": "Act as Product Manager. Diagnose first: state the reasoning, then the concrete steps."
+      },
+      "icon_name": "target",
+      "color": "#eef2ff"
+    },
+    {
+      "title": {
+        "zh": "给出方案",
+        "en": "Plan"
+      },
+      "description": {
+        "zh": "列出可执行步骤与取舍",
+        "en": "Product Manager: plan first, then the steps."
+      },
+      "prompt": {
+        "zh": "请以「给出方案」为目标开始工作，先说明判断依据再给步骤。",
+        "en": "Act as Product Manager. Plan first: state the reasoning, then the concrete steps."
+      },
+      "icon_name": "list-checks",
+      "color": "#ecfdf5"
+    },
+    {
+      "title": {
+        "zh": "检查风险",
+        "en": "Check risks"
+      },
+      "description": {
+        "zh": "指出最容易出问题的点",
+        "en": "Product Manager: check risks first, then the steps."
+      },
+      "prompt": {
+        "zh": "请以「检查风险」为目标开始工作，先说明判断依据再给步骤。",
+        "en": "Act as Product Manager. Check risks first: state the reasoning, then the concrete steps."
+      },
+      "icon_name": "shield-alert",
+      "color": "#fef3c7"
+    },
+    {
+      "title": {
+        "zh": "快速复盘",
+        "en": "Review"
+      },
+      "description": {
+        "zh": "用三条说清做成了什么",
+        "en": "Product Manager: review first, then the steps."
+      },
+      "prompt": {
+        "zh": "请以「快速复盘」为目标开始工作，先说明判断依据再给步骤。",
+        "en": "Act as Product Manager. Review first: state the reasoning, then the concrete steps."
+      },
+      "icon_name": "sparkles",
+      "color": "#fdf2f8"
+    },
+    {
+      "title": {
+        "zh": "找一个反例",
+        "en": "Find a counterexample"
+      },
+      "description": {
+        "zh": "给出一个能推翻当前判断的例子",
+        "en": "Product Manager: find a counterexample first, then the steps."
+      },
+      "prompt": {
+        "zh": "请以「找一个反例」为目标开始工作，先说明判断依据再给步骤。",
+        "en": "Act as Product Manager. Find a counterexample first: state the reasoning, then the concrete steps."
+      },
+      "icon_name": "compass",
+      "color": "#eff6ff"
+    },
+    {
+      "title": {
+        "zh": "写交接说明",
+        "en": "Write a handover"
+      },
+      "description": {
+        "zh": "让下一位接手的人能直接开始",
+        "en": "Product Manager: write a handover first, then the steps."
+      },
+      "prompt": {
+        "zh": "请以「写交接说明」为目标开始工作，先说明判断依据再给步骤。",
+        "en": "Act as Product Manager. Write a handover first: state the reasoning, then the concrete steps."
+      },
+      "icon_name": "flask-conical",
+      "color": "#f5f3ff"
+    }
+  ],
+  "task_examples": {
+    "zh": [
+      "每天「09:00」推进「产品经理（PM）」，说明进展与下一步",
+      "每周一「10:00」汇总与「产品经理（PM）」相关的风险，列出待决事项",
+      "每周五「17:00」复盘本周「产品经理（PM）」的产出"
+    ],
+    "en": [
+      "Every day at 09:00, advance Product Manager work and name the next step",
+      "Every Monday at 10:00, list open risks and decisions for Product Manager",
+      "Every Friday at 17:00, review what Product Manager shipped this week"
+    ]
+  },
   "source_repo": "agency-agents-zh",
   "source_path": "product/product-manager.md",
   "license": "MIT"

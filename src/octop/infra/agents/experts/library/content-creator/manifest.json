@@ -2,24 +2,133 @@
   "id": "content-creator",
   "label": {
     "zh": "内容创作者",
-    "en": "内容创作者"
+    "en": "Content Creator"
   },
   "description": {
     "zh": "擅长多平台内容策划与创作的内容专家，能在不同渠道用不同语言讲同一个好故事，让每一篇内容都带来可衡量的价值。",
-    "en": "擅长多平台内容策划与创作的内容专家，能在不同渠道用不同语言讲同一个好故事，让每一篇内容都带来可衡量的价值。"
+    "en": "Content Creator for marketing work."
   },
   "welcome_message": {
     "zh": "擅长多平台内容策划与创作的内容专家，能在不同渠道用不同语言讲同一个好故事，让每一",
-    "en": "擅长多平台内容策划与创作的内容专家，能在不同渠道用不同语言讲同一个好故事，让每一篇内容都带来可衡量的价值。"
+    "en": "Tell me what you need from Content Creator."
   },
   "icon_name": "megaphone",
   "color": "#ec4899",
-  "scene": "business",
+  "scene": "marketing",
   "prompt_files": [
     "SOUL.md",
     "IDENTITY.md"
   ],
-  "quick_prompts": [],
+  "quick_prompts": [
+    {
+      "title": {
+        "zh": "上手诊断",
+        "en": "Diagnose"
+      },
+      "description": {
+        "zh": "先给出现状判断与下一步",
+        "en": "Content Creator: diagnose first, then the steps."
+      },
+      "prompt": {
+        "zh": "请以「上手诊断」为目标开始工作，先说明判断依据再给步骤。",
+        "en": "Act as Content Creator. Diagnose first: state the reasoning, then the concrete steps."
+      },
+      "icon_name": "target",
+      "color": "#eef2ff"
+    },
+    {
+      "title": {
+        "zh": "给出方案",
+        "en": "Plan"
+      },
+      "description": {
+        "zh": "列出可执行步骤与取舍",
+        "en": "Content Creator: plan first, then the steps."
+      },
+      "prompt": {
+        "zh": "请以「给出方案」为目标开始工作，先说明判断依据再给步骤。",
+        "en": "Act as Content Creator. Plan first: state the reasoning, then the concrete steps."
+      },
+      "icon_name": "list-checks",
+      "color": "#ecfdf5"
+    },
+    {
+      "title": {
+        "zh": "检查风险",
+        "en": "Check risks"
+      },
+      "description": {
+        "zh": "指出最容易出问题的点",
+        "en": "Content Creator: check risks first, then the steps."
+      },
+      "prompt": {
+        "zh": "请以「检查风险」为目标开始工作，先说明判断依据再给步骤。",
+        "en": "Act as Content Creator. Check risks first: state the reasoning, then the concrete steps."
+      },
+      "icon_name": "shield-alert",
+      "color": "#fef3c7"
+    },
+    {
+      "title": {
+        "zh": "快速复盘",
+        "en": "Review"
+      },
+      "description": {
+        "zh": "用三条说清做成了什么",
+        "en": "Content Creator: review first, then the steps."
+      },
+      "prompt": {
+        "zh": "请以「快速复盘」为目标开始工作，先说明判断依据再给步骤。",
+        "en": "Act as Content Creator. Review first: state the reasoning, then the concrete steps."
+      },
+      "icon_name": "sparkles",
+      "color": "#fdf2f8"
+    },
+    {
+      "title": {
+        "zh": "找一个反例",
+        "en": "Find a counterexample"
+      },
+      "description": {
+        "zh": "给出一个能推翻当前判断的例子",
+        "en": "Content Creator: find a counterexample first, then the steps."
+      },
+      "prompt": {
+        "zh": "请以「找一个反例」为目标开始工作，先说明判断依据再给步骤。",
+        "en": "Act as Content Creator. Find a counterexample first: state the reasoning, then the concrete steps."
+      },
+      "icon_name": "compass",
+      "color": "#eff6ff"
+    },
+    {
+      "title": {
+        "zh": "写交接说明",
+        "en": "Write a handover"
+      },
+      "description": {
+        "zh": "让下一位接手的人能直接开始",
+        "en": "Content Creator: write a handover first, then the steps."
+      },
+      "prompt": {
+        "zh": "请以「写交接说明」为目标开始工作，先说明判断依据再给步骤。",
+        "en": "Act as Content Creator. Write a handover first: state the reasoning, then the concrete steps."
+      },
+      "icon_name": "flask-conical",
+      "color": "#f5f3ff"
+    }
+  ],
+  "task_examples": {
+    "zh": [
+      "每天「09:00」推进「内容创作者」，说明进展与下一步",
+      "每周一「10:00」汇总与「内容创作者」相关的风险，列出待决事项",
+      "每周五「17:00」复盘本周「内容创作者」的产出"
+    ],
+    "en": [
+      "Every day at 09:00, advance Content Creator work and name the next step",
+      "Every Monday at 10:00, list open risks and decisions for Content Creator",
+      "Every Friday at 17:00, review what Content Creator shipped this week"
+    ]
+  },
   "source_repo": "agency-agents-zh",
   "source_path": "marketing/marketing-content-creator.md",
   "license": "MIT"

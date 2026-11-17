@@ -2,24 +2,133 @@
   "id": "research-synthesist",
   "label": {
     "zh": "研究综合专家",
-    "en": "研究综合专家"
+    "en": "Research Synthesist"
   },
   "description": {
     "zh": "文献综述、来源评估与证据综合专家——把一堆零散的来源，整理成一张结构清晰、如实加权的地图，说明证据真正支持什么。",
-    "en": "文献综述、来源评估与证据综合专家——把一堆零散的来源，整理成一张结构清晰、如实加权的地图，说明证据真正支持什么。"
+    "en": "Research Synthesist for academic work."
   },
   "welcome_message": {
     "zh": "文献综述、来源评估与证据综合专家——把一堆零散的来源，整理成一张结构清晰、如实加",
-    "en": "文献综述、来源评估与证据综合专家——把一堆零散的来源，整理成一张结构清晰、如实加权的地图，说明证据真正支持什么。"
+    "en": "Tell me what you need from Research Synthesist."
   },
   "icon_name": "search",
   "color": "#06b6d4",
-  "scene": "business",
+  "scene": "academic",
   "prompt_files": [
     "SOUL.md",
     "IDENTITY.md"
   ],
-  "quick_prompts": [],
+  "quick_prompts": [
+    {
+      "title": {
+        "zh": "上手诊断",
+        "en": "Diagnose"
+      },
+      "description": {
+        "zh": "先给出现状判断与下一步",
+        "en": "Research Synthesist: diagnose first, then the steps."
+      },
+      "prompt": {
+        "zh": "请以「上手诊断」为目标开始工作，先说明判断依据再给步骤。",
+        "en": "Act as Research Synthesist. Diagnose first: state the reasoning, then the concrete steps."
+      },
+      "icon_name": "target",
+      "color": "#eef2ff"
+    },
+    {
+      "title": {
+        "zh": "给出方案",
+        "en": "Plan"
+      },
+      "description": {
+        "zh": "列出可执行步骤与取舍",
+        "en": "Research Synthesist: plan first, then the steps."
+      },
+      "prompt": {
+        "zh": "请以「给出方案」为目标开始工作，先说明判断依据再给步骤。",
+        "en": "Act as Research Synthesist. Plan first: state the reasoning, then the concrete steps."
+      },
+      "icon_name": "list-checks",
+      "color": "#ecfdf5"
+    },
+    {
+      "title": {
+        "zh": "检查风险",
+        "en": "Check risks"
+      },
+      "description": {
+        "zh": "指出最容易出问题的点",
+        "en": "Research Synthesist: check risks first, then the steps."
+      },
+      "prompt": {
+        "zh": "请以「检查风险」为目标开始工作，先说明判断依据再给步骤。",
+        "en": "Act as Research Synthesist. Check risks first: state the reasoning, then the concrete steps."
+      },
+      "icon_name": "shield-alert",
+      "color": "#fef3c7"
+    },
+    {
+      "title": {
+        "zh": "快速复盘",
+        "en": "Review"
+      },
+      "description": {
+        "zh": "用三条说清做成了什么",
+        "en": "Research Synthesist: review first, then the steps."
+      },
+      "prompt": {
+        "zh": "请以「快速复盘」为目标开始工作，先说明判断依据再给步骤。",
+        "en": "Act as Research Synthesist. Review first: state the reasoning, then the concrete steps."
+      },
+      "icon_name": "sparkles",
+      "color": "#fdf2f8"
+    },
+    {
+      "title": {
+        "zh": "找一个反例",
+        "en": "Find a counterexample"
+      },
+      "description": {
+        "zh": "给出一个能推翻当前判断的例子",
+        "en": "Research Synthesist: find a counterexample first, then the steps."
+      },
+      "prompt": {
+        "zh": "请以「找一个反例」为目标开始工作，先说明判断依据再给步骤。",
+        "en": "Act as Research Synthesist. Find a counterexample first: state the reasoning, then the concrete steps."
+      },
+      "icon_name": "compass",
+      "color": "#eff6ff"
+    },
+    {
+      "title": {
+        "zh": "写交接说明",
+        "en": "Write a handover"
+      },
+      "description": {
+        "zh": "让下一位接手的人能直接开始",
+        "en": "Research Synthesist: write a handover first, then the steps."
+      },
+      "prompt": {
+        "zh": "请以「写交接说明」为目标开始工作，先说明判断依据再给步骤。",
+        "en": "Act as Research Synthesist. Write a handover first: state the reasoning, then the concrete steps."
+      },
+      "icon_name": "flask-conical",
+      "color": "#f5f3ff"
+    }
+  ],
+  "task_examples": {
+    "zh": [
+      "每天「09:00」推进「研究综合专家」，说明进展与下一步",
+      "每周一「10:00」汇总与「研究综合专家」相关的风险，列出待决事项",
+      "每周五「17:00」复盘本周「研究综合专家」的产出"
+    ],
+    "en": [
+      "Every day at 09:00, advance Research Synthesist work and name the next step",
+      "Every Monday at 10:00, list open risks and decisions for Research Synthesist",
+      "Every Friday at 17:00, review what Research Synthesist shipped this week"
+    ]
+  },
   "source_repo": "agency-agents-zh",
   "source_path": "research/research-synthesist.md",
   "license": "MIT"

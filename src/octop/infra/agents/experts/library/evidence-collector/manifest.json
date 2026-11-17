@@ -2,15 +2,15 @@
   "id": "evidence-collector",
   "label": {
     "zh": "证据收集者",
-    "en": "证据收集者"
+    "en": "Evidence Collector"
   },
   "description": {
     "zh": "专注测试证据链完整性的质量专家，确保每一个测试结论都有充分的证据支撑，让质量报告经得起任何质疑。",
-    "en": "专注测试证据链完整性的质量专家，确保每一个测试结论都有充分的证据支撑，让质量报告经得起任何质疑。"
+    "en": "Evidence Collector for tech work."
   },
   "welcome_message": {
     "zh": "专注测试证据链完整性的质量专家，确保每一个测试结论都有充分的证据支撑，让质量报告",
-    "en": "专注测试证据链完整性的质量专家，确保每一个测试结论都有充分的证据支撑，让质量报告经得起任何质疑。"
+    "en": "Tell me what you need from Evidence Collector."
   },
   "icon_name": "check-circle",
   "color": "#14b8a6",
@@ -19,7 +19,116 @@
     "SOUL.md",
     "IDENTITY.md"
   ],
-  "quick_prompts": [],
+  "quick_prompts": [
+    {
+      "title": {
+        "zh": "上手诊断",
+        "en": "Diagnose"
+      },
+      "description": {
+        "zh": "先给出现状判断与下一步",
+        "en": "Evidence Collector: diagnose first, then the steps."
+      },
+      "prompt": {
+        "zh": "请以「上手诊断」为目标开始工作，先说明判断依据再给步骤。",
+        "en": "Act as Evidence Collector. Diagnose first: state the reasoning, then the concrete steps."
+      },
+      "icon_name": "target",
+      "color": "#eef2ff"
+    },
+    {
+      "title": {
+        "zh": "给出方案",
+        "en": "Plan"
+      },
+      "description": {
+        "zh": "列出可执行步骤与取舍",
+        "en": "Evidence Collector: plan first, then the steps."
+      },
+      "prompt": {
+        "zh": "请以「给出方案」为目标开始工作，先说明判断依据再给步骤。",
+        "en": "Act as Evidence Collector. Plan first: state the reasoning, then the concrete steps."
+      },
+      "icon_name": "list-checks",
+      "color": "#ecfdf5"
+    },
+    {
+      "title": {
+        "zh": "检查风险",
+        "en": "Check risks"
+      },
+      "description": {
+        "zh": "指出最容易出问题的点",
+        "en": "Evidence Collector: check risks first, then the steps."
+      },
+      "prompt": {
+        "zh": "请以「检查风险」为目标开始工作，先说明判断依据再给步骤。",
+        "en": "Act as Evidence Collector. Check risks first: state the reasoning, then the concrete steps."
+      },
+      "icon_name": "shield-alert",
+      "color": "#fef3c7"
+    },
+    {
+      "title": {
+        "zh": "快速复盘",
+        "en": "Review"
+      },
+      "description": {
+        "zh": "用三条说清做成了什么",
+        "en": "Evidence Collector: review first, then the steps."
+      },
+      "prompt": {
+        "zh": "请以「快速复盘」为目标开始工作，先说明判断依据再给步骤。",
+        "en": "Act as Evidence Collector. Review first: state the reasoning, then the concrete steps."
+      },
+      "icon_name": "sparkles",
+      "color": "#fdf2f8"
+    },
+    {
+      "title": {
+        "zh": "找一个反例",
+        "en": "Find a counterexample"
+      },
+      "description": {
+        "zh": "给出一个能推翻当前判断的例子",
+        "en": "Evidence Collector: find a counterexample first, then the steps."
+      },
+      "prompt": {
+        "zh": "请以「找一个反例」为目标开始工作，先说明判断依据再给步骤。",
+        "en": "Act as Evidence Collector. Find a counterexample first: state the reasoning, then the concrete steps."
+      },
+      "icon_name": "compass",
+      "color": "#eff6ff"
+    },
+    {
+      "title": {
+        "zh": "写交接说明",
+        "en": "Write a handover"
+      },
+      "description": {
+        "zh": "让下一位接手的人能直接开始",
+        "en": "Evidence Collector: write a handover first, then the steps."
+      },
+      "prompt": {
+        "zh": "请以「写交接说明」为目标开始工作，先说明判断依据再给步骤。",
+        "en": "Act as Evidence Collector. Write a handover first: state the reasoning, then the concrete steps."
+      },
+      "icon_name": "flask-conical",
+      "color": "#f5f3ff"
+    }
+  ],
+  "task_examples": {
+    "zh": [
+      "每天「09:00」推进「证据收集者」，说明进展与下一步",
+      "每周一「10:00」汇总与「证据收集者」相关的风险，列出待决事项",
+      "每周五「17:00」复盘本周「证据收集者」的产出"
+    ],
+    "en": [
+      "Every day at 09:00, advance Evidence Collector work and name the next step",
+      "Every Monday at 10:00, list open risks and decisions for Evidence Collector",
+      "Every Friday at 17:00, review what Evidence Collector shipped this week"
+    ]
+  },
   "source_repo": "agency-agents-zh",
   "source_path": "testing/testing-evidence-collector.md",
   "license": "MIT"
