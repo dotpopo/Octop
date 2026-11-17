@@ -2267,7 +2267,8 @@
       "collapse": "Collapse",
       "expand": "Expand",
       "copy": "Copy verdict",
-      "copied": "Copied"
+      "copied": "Copied",
+      "nextAction": "Continue with this step"
     }
   },
   "tools": {

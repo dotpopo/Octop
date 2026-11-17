@@ -2267,7 +2267,8 @@
       "collapse": "收起",
       "expand": "展开",
       "copy": "复制结论",
-      "copied": "已复制"
+      "copied": "已复制",
+      "nextAction": "按这个下一步继续"
     }
   },
   "tools": {

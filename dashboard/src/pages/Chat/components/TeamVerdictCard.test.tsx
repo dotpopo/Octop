@@ -24,6 +24,18 @@ describe("TeamVerdictCard", () => {
     expect(screen.getByText("架构：权限判断散在三处")).toBeTruthy();
   });
 
+  it("hands the next step to the composer instead of sending it", () => {
+    const seen: string[] = [];
+    const onPrefill = (event: Event) => {
+      seen.push((event as CustomEvent<{ text: string }>).detail.text);
+    };
+    window.addEventListener("octop:composer-prefill", onPrefill);
+    render(<TeamVerdictCard sections={SECTIONS} />);
+    fireEvent.click(screen.getByRole("button", { name: /chat\.verdict\.nextAction/ }));
+    window.removeEventListener("octop:composer-prefill", onPrefill);
+    expect(seen).toEqual(["补一条越权回归用例"]);
+  });
+
   it("copies the verdict as plain labelled sections", async () => {
     render(<TeamVerdictCard sections={SECTIONS} />);
     fireEvent.click(screen.getByRole("button", { name: /chat\.verdict\.copy/ }));

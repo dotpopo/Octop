@@ -36,6 +36,8 @@ const h = vi.hoisted(() => {
     templates,
     labels,
     saveTemplate: vi.fn(),
+    ensure: vi.fn(),
+    toast: { success: vi.fn(), warning: vi.fn(), info: vi.fn(), error: vi.fn() },
     listMine: vi.fn(() => Promise.resolve({ templates: [] })),
     removeTemplate: vi.fn(),
     summonBatch: vi.fn(),
@@ -57,7 +59,16 @@ vi.mock("../../../api/modules/teamTemplates", () => ({
     list: () => Promise.resolve(h.labels),
   },
   expertAgentApi: {
-    ensure: vi.fn(),
+    ensure: (...args: unknown[]) => h.ensure(...args),
+  },
+}));
+
+vi.mock("@/utils/antdMessage", () => ({
+  message: {
+    success: (...args: unknown[]) => h.toast.success(...args),
+    warning: (...args: unknown[]) => h.toast.warning(...args),
+    info: (...args: unknown[]) => h.toast.info(...args),
+    error: (...args: unknown[]) => h.toast.error(...args),
   },
 }));
 
@@ -86,7 +97,7 @@ vi.mock("react-i18next", () => ({
         "chat.roster.teamMakeLeader": "设为主理人",
         "chat.roster.teamAdd": "加人",
         "chat.roster.teamBack": "返回",
-        "chat.roster.teamConfirm": "确认",
+        "chat.roster.teamConfirm": "召唤这个团",
         "chat.roster.teamTitle": "组队",
         "chat.roster.teamComposePlaceholder": "说一句",
         "chat.roster.teamComposeBtn": "组队",
@@ -211,6 +222,36 @@ describe("TeamSummonDialog", () => {
       "frontend-developer",
       "security-engineer",
     ]);
+  });
+
+  it("says so when every expert was already in the room", async () => {
+    h.ensure.mockImplementation((slug: string) =>
+      Promise.resolve({ agent_id: `agt_${slug}`, name: slug }),
+    );
+    h.summonBatch.mockResolvedValue({
+      added: [],
+      skipped: [{ agent_id: "agt_a" }, { agent_id: "agt_b" }],
+      failed: [],
+    });
+    render(
+      <TeamSummonDialog
+        open
+        threadId="thr_1"
+        agentId="agt_host"
+        onClose={() => {}}
+        onSummoned={() => {}}
+      />,
+    );
+    const card = await screen.findByText("技术方案评审");
+    await act(async () => {
+      fireEvent.click(card);
+    });
+    const confirm = await screen.findByRole("button", { name: /召唤这个团/ });
+    await act(async () => {
+      fireEvent.click(confirm);
+    });
+    await waitFor(() => expect(h.toast.info).toHaveBeenCalled());
+    expect(h.toast.success).not.toHaveBeenCalled();
   });
 
   it("lists saved templates and opens one", async () => {

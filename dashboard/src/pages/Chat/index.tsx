@@ -123,6 +123,10 @@ import {
 import styles from "./index.module.less";
 import { parseGoalReceiptText } from "./components/goalCopy";
 import { deriveMessageContent } from "./utils/messageContent";
+import {
+  COMPOSER_PREFILL_EVENT,
+  readComposerPrefill,
+} from "./utils/composerPrefill";
 
 export default function ChatPage() {
   return <ChatPageInner />;
@@ -1039,6 +1043,19 @@ function ChatPageInner() {
     },
     [wrappedHandleSend],
   );
+
+  // A verdict's next step is a suggestion, not a command: fill the composer and
+  // let the user edit it before sending.
+  useEffect(() => {
+    const onPrefill = (event: Event) => {
+      const text = readComposerPrefill(event);
+      if (!text) return;
+      prefillInputRef.current = text;
+      chatInputRef.current?.setPrefillText(text);
+    };
+    window.addEventListener(COMPOSER_PREFILL_EVENT, onPrefill);
+    return () => window.removeEventListener(COMPOSER_PREFILL_EVENT, onPrefill);
+  }, []);
 
   // Goal rail buttons dispatch commands globally. Short control commands run
   // at once; a bare /goal needs an objective, so prefill instead of sending.

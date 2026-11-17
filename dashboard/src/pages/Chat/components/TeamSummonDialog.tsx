@@ -341,8 +341,12 @@ export default function TeamSummonDialog({
       onSummoned([...result.added, ...result.skipped], names);
       if (result.failed.length) {
         message.warning(t("chat.roster.teamPartialFailed", { count: result.failed.length }));
+      } else if (result.added.length === 0) {
+        // Saying "召唤了 3 位" when all three were already there reads like a
+        // no-op the user cannot explain.
+        message.info(t("chat.roster.allSummoned"));
       } else {
-        message.success(t("chat.roster.teamSummoned", { count: agentIds.length }));
+        message.success(t("chat.roster.teamSummoned", { count: result.added.length }));
       }
       onClose();
     } catch {

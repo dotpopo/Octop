@@ -1,8 +1,9 @@
 import { Fragment, useState, type ReactNode } from "react";
-import { Check, ChevronDown, ChevronUp, Copy, Users } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, ChevronUp, Copy, Users } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { copyText } from "../../../utils/copyText";
+import { requestComposerPrefill } from "../utils/composerPrefill";
 import type { VerdictSection } from "../utils/teamVerdict";
 
 interface TeamVerdictCardProps {
@@ -183,6 +184,30 @@ export default function TeamVerdictCard({ sections, speakerCount }: TeamVerdictC
               >
                 {renderBody(section.body)}
               </div>
+              {section.key === "next" ? (
+                <button
+                  type="button"
+                  data-verdict-next="1"
+                  onClick={() => requestComposerPrefill(section.body)}
+                  style={{
+                    alignSelf: "flex-start",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 4,
+                    marginTop: 2,
+                    padding: "2px 8px",
+                    border: "1px solid var(--fn-border-secondary)",
+                    borderRadius: 999,
+                    background: "var(--fn-bg-secondary)",
+                    color: "var(--fn-color-brand)",
+                    fontSize: 11,
+                    cursor: "pointer",
+                  }}
+                >
+                  {t("chat.verdict.nextAction")}
+                  <ArrowRight size={11} />
+                </button>
+              ) : null}
             </div>
           ))
         : null}
