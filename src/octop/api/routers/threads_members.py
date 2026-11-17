@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field
 
 from octop.api.deps import current_user, get_server
 from octop.infra.db.repos.thread_members import RosterFull, ThreadMemberRepo
+from octop.infra.db.repos.thread_room_state import MODE_DISCUSSION, MODES, RoomStateRepo
 from octop.infra.errors import ErrorCode, OctopError
 
 router = APIRouter()
@@ -38,6 +39,11 @@ class PinBody(BaseModel):
 
 class BatchBody(BaseModel):
     agent_ids: list[str] = Field(min_length=1, max_length=ROSTER_MAX)
+
+
+class RoomStateBody(BaseModel):
+    mode: str | None = None
+    ack_team: bool = False
 
 
 def _db(server: Any) -> Any:
@@ -109,6 +115,38 @@ async def summon_member(
             f"a thread holds at most {exc.limit} experts",
         ) from exc
     return {"member": member.to_api(), "already": already}
+
+
+@router.get("/threads/{thread_id}/room-state", summary="Room mode for a thread")
+async def get_room_state(
+    thread_id: str,
+    user: Any = Depends(current_user),
+    server: Any = Depends(get_server),
+) -> dict[str, Any]:
+    _thread_row(server, thread_id, user)
+    return RoomStateRepo(_db(server)).get(thread_id).to_api()
+
+
+@router.put("/threads/{thread_id}/room-state", summary="Switch room mode")
+async def put_room_state(
+    thread_id: str,
+    body: RoomStateBody,
+    user: Any = Depends(current_user),
+    server: Any = Depends(get_server),
+) -> dict[str, Any]:
+    """Discussion needs two speakers; dispatch always works."""
+    _thread_row(server, thread_id, user)
+    repo = RoomStateRepo(_db(server))
+    state = repo.get(thread_id)
+    if body.mode is not None:
+        if body.mode not in MODES:
+            raise OctopError(ErrorCode.MODE_UNKNOWN, body.mode)
+        if body.mode == MODE_DISCUSSION and _repo(server).count_active(thread_id) < 2:
+            raise OctopError(ErrorCode.MODE_NEEDS_MEMBERS, "discussion needs at least two experts")
+        state = repo.set_mode(thread_id, body.mode)
+    if body.ack_team:
+        state = repo.ack_team(thread_id)
+    return state.to_api()
 
 
 @router.post(

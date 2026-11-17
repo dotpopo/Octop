@@ -467,6 +467,8 @@
     "CHECKPOINT_DELETE_FAILED": "对话数据没有删除，会话已保留，请重试。",
     "THREAD_TURN_ACTIVE": "回复进行中，请先停止再删除。",
     "THREAD_ROSTER_FULL": "一个会话最多召唤 10 位专家，先撤下一位再试。",
+    "MODE_NEEDS_MEMBERS": "轮流讨论至少需要 2 位专家，先召唤一位再切换。",
+    "MODE_UNKNOWN": "不支持的房间模式。",
     "THREAD_CONTRIBUTE_REQUIRES_SHARE": "只有共享专家上的会话可以共享给其他用户。",
     "AGENT_FAILED": "专家启动失败。",
     "AGENT_BUSY": "专家正忙。",
