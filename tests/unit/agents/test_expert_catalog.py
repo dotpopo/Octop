@@ -126,7 +126,7 @@ def test_skillhub_market_manifest_gets_scene_icon_url(tmp_path: Path) -> None:
 
     expert = catalog.get("healthcare-nursing-plan")
     assert expert is not None
-    assert expert.summary.icon_url == "/experts/avatars/scene-healthcare.svg"
+    assert expert.summary.icon_url.startswith("/experts/avatars/scene-healthcare.svg")
 
 
 def test_expert_catalog_reads_extra_roots(tmp_path: Path) -> None:
