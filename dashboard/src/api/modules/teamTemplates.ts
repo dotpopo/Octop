@@ -21,6 +21,8 @@ export interface ComposedRole {
   label: string;
   duty: string;
   handoff: string;
+  /** Why this role is needed; present when the lead's model composed the team. */
+  why?: string;
 }
 
 export interface ComposeDraft {
@@ -30,6 +32,8 @@ export interface ComposeDraft {
   reason?: string;
   roles: ComposedRole[];
   size: number;
+  /** ai: the lead's model chose; rules: the keyword table matched. */
+  composed_by?: "ai" | "rules";
 }
 
 export interface ExpertLabel {
@@ -41,10 +45,10 @@ export interface ExpertLabel {
 
 export const teamTemplatesApi = {
   list: () => request<{ templates: TeamTemplate[] }>("/teams/templates"),
-  compose: (text: string) =>
+  compose: (text: string, agentId?: string | null) =>
     request<ComposeDraft>("/teams/compose", {
       method: "POST",
-      body: JSON.stringify({ text }),
+      body: JSON.stringify(agentId ? { text, agent_id: agentId } : { text }),
     }),
 };
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Any, cast
 
 from fastapi import APIRouter, Depends
@@ -17,9 +18,15 @@ from octop.infra.agents.teams import (
     is_team_agent,
     team_icon_url,
 )
-from octop.infra.agents.teams.composer import compose
+from octop.infra.agents.teams.composer import (
+    ComposeUnavailable,
+    compose,
+    compose_ai,
+)
 from octop.infra.agents.teams.templates import TEMPLATES
 from octop.infra.errors import ErrorCode, OctopError
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -137,8 +144,32 @@ async def team_template_files(
     return files
 
 
+def _chat_model(server: Any, agent_id: str) -> Any:
+    """Resolve the lead's configured model through the shared factory."""
+    registry = server.app_runtime.agent_registry
+    row = registry.get_row(agent_id)
+    ref = (getattr(row, "default_model", "") or "").strip()
+    if not ref:
+        return None
+    harness = getattr(registry, "_harness_manager", None) or getattr(
+        registry, "harness_manager", None
+    )
+    shared = getattr(harness, "shared_factory", None)
+    getter = getattr(shared, "get", None)
+    if callable(getter):
+        return getter(ref)
+    agent = registry.get_agent(agent_id)
+    factory = getattr(agent, "model_factory", None)
+    getter = getattr(factory, "get", None)
+    return getter(ref) if callable(getter) else None
+
+
 class ComposeBody(BaseModel):
     text: str = Field(min_length=1, max_length=400)
+    agent_id: str | None = Field(
+        default=None,
+        description="Lead whose model composes the team; omit to use the keyword table.",
+    )
 
 
 @router.post("/teams/compose", summary="Suggest a team from one sentence")
@@ -151,6 +182,16 @@ async def compose_team(
     catalog = server.expert_catalog
     if catalog is None:
         raise OctopError(ErrorCode.INTERNAL_ERROR, "expert catalog unavailable")
+    if body.agent_id:
+        try:
+            llm = _chat_model(server, body.agent_id)
+            if llm is None:
+                raise ComposeUnavailable("lead has no default model")
+            return await compose_ai(body.text, catalog, llm)
+        except ComposeUnavailable:
+            logger.info("ai compose unavailable, using the keyword table")
+        except Exception:
+            logger.warning("ai compose failed, using the keyword table", exc_info=True)
     return compose(body.text, catalog)
 
 

@@ -1476,6 +1476,8 @@
   },
   "chat": {
     "roster": {
+      "teamByAi": "Chosen by AI for this request; you can swap",
+      "teamByRules": "Matched by keyword; you can swap",
       "team": "Team",
       "teamTitle": "Summon a team",
       "teamLoadFailed": "Could not load templates, try again",

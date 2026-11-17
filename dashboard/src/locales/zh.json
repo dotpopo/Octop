@@ -1476,6 +1476,8 @@
   },
   "chat": {
     "roster": {
+      "teamByAi": "由 AI 根据你的需求推荐，可换人",
+      "teamByRules": "按关键词匹配，可换人",
       "team": "专家团",
       "teamTitle": "召唤专家团",
       "teamLoadFailed": "模板加载失败，稍后重试",

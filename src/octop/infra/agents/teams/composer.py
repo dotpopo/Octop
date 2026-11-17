@@ -9,6 +9,7 @@ miss is visible as `kind="none"` instead of a plausible wrong answer.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 
 from octop.infra.agents.experts.catalog import ExpertCatalog
 
@@ -183,7 +184,13 @@ def compose(text: str, catalog: ExpertCatalog) -> dict[str, object]:
     labels = _labels(catalog)
 
     if not query:
-        return {"kind": "none", "reason": "说说你要做什么，我来组队", "roles": [], "size": 0}
+        return {
+            "kind": "none",
+            "reason": "说说你要做什么，我来组队",
+            "roles": [],
+            "size": 0,
+            "composed_by": "rules",
+        }
 
     best: tuple[int, Intent] | None = None
     for intent in INTENTS:
@@ -199,6 +206,7 @@ def compose(text: str, catalog: ExpertCatalog) -> dict[str, object]:
             "reason": f"命中「{intent.label}」，按依赖顺序给出 {len(intent.roles)} 位",
             "roles": [_role_payload(role, labels) for role in intent.roles],
             "size": len(intent.roles),
+            "composed_by": "rules",
         }
 
     for name, keywords, slugs in DEPARTMENTS:
@@ -214,6 +222,7 @@ def compose(text: str, catalog: ExpertCatalog) -> dict[str, object]:
                 "reason": f"没完全听懂，按「{name}」给了初稿，可以换人",
                 "roles": [_role_payload(role, labels) for role in roles],
                 "size": len(roles),
+                "composed_by": "rules",
             }
 
     return {
@@ -221,4 +230,98 @@ def compose(text: str, catalog: ExpertCatalog) -> dict[str, object]:
         "reason": "没听明白要做什么，试试「做个落地页」「帮我改文案」",
         "roles": [],
         "size": 0,
+        "composed_by": "rules",
+    }
+
+
+class ComposeUnavailable(Exception):
+    """The model could not produce a usable team; the caller falls back."""
+
+
+def _candidate_lines(catalog: ExpertCatalog, limit: int) -> tuple[str, set[str]]:
+    rows = []
+    ids: set[str] = set()
+    for summary in catalog.list_summaries()[:limit]:
+        ids.add(summary.id)
+        description = (summary.description_zh or "").strip().replace("\n", " ")[:90]
+        rows.append(f"- {summary.id} | {summary.label_zh} | {description}")
+    return "\n".join(rows), ids
+
+
+async def compose_ai(
+    text: str,
+    catalog: ExpertCatalog,
+    llm: Any,
+    *,
+    timeout: float = 30.0,
+) -> dict[str, object]:
+    """Let the lead's model pick the team, with the roster as the only source.
+
+    The model may only choose ids that exist, and a team needs at least two
+    valid members; anything else raises so the caller can fall back to the
+    keyword table instead of shipping a half-empty draft.
+    """
+    from langchain_core.messages import HumanMessage, SystemMessage
+
+    from octop.infra.agents.experts.manifest_generator import parse_model_json
+    from octop.infra.utils.llm_text import ainvoke_text
+
+    query = (text or "").strip()
+    if not query:
+        raise ComposeUnavailable("empty request")
+    roster, ids = _candidate_lines(catalog, 80)
+    if len(ids) < 2:
+        raise ComposeUnavailable("not enough experts")
+
+    system = (
+        "你在为一个对话组建专家团队。只能从给定候选里选择，禁止编造 id。\n"
+        '返回 JSON：{"label": 团队名, "reason": 一句话说明为什么这样配, '
+        '"leader": 候选 id, "roles": [{"slug": 候选 id, "why": 为什么需要这位, '
+        '"duty": 负责什么, "handoff": 交给谁·产出什么}]}\n'
+        "人数 2-5，按依赖顺序排列，第一位是主理人。"
+    )
+    human = f"用户需求：{query}\n\n候选专家：\n{roster}"
+    raw = await ainvoke_text(
+        llm,
+        [SystemMessage(content=system), HumanMessage(content=human)],
+        timeout=timeout,
+    )
+    data = parse_model_json(raw)
+
+    roles: list[dict[str, str]] = []
+    seen: set[str] = set()
+    for item in data.get("roles") or []:
+        if not isinstance(item, dict):
+            continue
+        slug = str(item.get("slug") or "").strip()
+        if slug not in ids or slug in seen:
+            continue
+        seen.add(slug)
+        label = next((s.label_zh for s in catalog.list_summaries() if s.id == slug), slug)
+        roles.append(
+            {
+                "slug": slug,
+                "label": label,
+                "duty": str(item.get("duty") or "").strip()[:80],
+                "handoff": str(item.get("handoff") or "").strip()[:80],
+                "why": str(item.get("why") or "").strip()[:120],
+            }
+        )
+        if len(roles) == 5:
+            break
+    if len(roles) < 2:
+        raise ComposeUnavailable("fewer than two valid roles")
+
+    leader = str(data.get("leader") or "").strip()
+    if leader not in {role["slug"] for role in roles}:
+        leader = roles[0]["slug"]
+    return {
+        "kind": "intent",
+        "intent_id": "ai",
+        "composed_by": "ai",
+        "label": str(data.get("label") or "推荐团队").strip()[:40],
+        "reason": str(data.get("reason") or "").strip()[:160],
+        "leader": leader,
+        "roles": roles,
+        "size": len(roles),
     }

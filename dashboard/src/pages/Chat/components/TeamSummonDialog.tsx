@@ -16,6 +16,7 @@ import {
 interface TeamSummonDialogProps {
   open: boolean;
   threadId?: string | null;
+  agentId?: string | null;
   onClose: () => void;
   onSummoned: (members: ThreadMember[], names: Record<string, string>) => void;
 }
@@ -26,6 +27,7 @@ interface Draft {
   reason: string;
   roles: ComposedRole[];
   leader?: string;
+  source?: "ai" | "rules";
 }
 
 /**
@@ -36,6 +38,7 @@ interface Draft {
 export default function TeamSummonDialog({
   open,
   threadId,
+  agentId,
   onClose,
   onSummoned,
 }: TeamSummonDialogProps) {
@@ -106,7 +109,7 @@ export default function TeamSummonDialog({
     if (!query) return;
     setComposing(true);
     try {
-      const result = await teamTemplatesApi.compose(query);
+      const result = await teamTemplatesApi.compose(query, agentId);
       setDraft({
         key: `compose:${result.intent_id ?? "none"}`,
         title: result.label ?? t("chat.roster.teamDraftTitle"),
@@ -116,7 +119,9 @@ export default function TeamSummonDialog({
           label: role.label,
           duty: role.duty,
           handoff: role.handoff,
+          why: role.why,
         })),
+        source: result.composed_by,
       });
     } catch {
       message.error(t("chat.roster.teamComposeFailed"));
@@ -197,16 +202,28 @@ export default function TeamSummonDialog({
                     </span>
                   ) : null}
                 </div>
-                {role.handoff || role.duty ? (
+                {role.why || role.duty ? (
+                  <div
+                    style={{
+                      marginLeft: 22,
+                      marginTop: 2,
+                      color: "var(--fn-text-secondary)",
+                      fontSize: 12,
+                    }}
+                  >
+                    {role.why || role.duty}
+                  </div>
+                ) : null}
+                {role.handoff ? (
                   <div
                     style={{
                       marginLeft: 22,
                       marginTop: 2,
                       color: "var(--fn-text-tertiary)",
-                      fontSize: 12,
+                      fontSize: 11,
                     }}
                   >
-                    {role.handoff || role.duty}
+                    {`→ ${role.handoff}`}
                   </div>
                 ) : null}
               </div>
@@ -215,6 +232,13 @@ export default function TeamSummonDialog({
           <div style={{ color: "var(--fn-text-tertiary)", fontSize: 12 }}>
             {t("chat.roster.teamCost", { count: draft.roles.length })}
           </div>
+          {draft.source ? (
+            <div style={{ color: "var(--fn-text-tertiary)", fontSize: 11 }}>
+              {draft.source === "ai"
+                ? t("chat.roster.teamByAi")
+                : t("chat.roster.teamByRules")}
+            </div>
+          ) : null}
           <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
             <Button onClick={() => setDraft(null)} disabled={confirming}>
               {t("chat.roster.teamBack")}

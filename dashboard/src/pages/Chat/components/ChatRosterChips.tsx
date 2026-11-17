@@ -295,6 +295,7 @@ export default function ChatRosterChips({
       <TeamSummonDialog
         open={teamOpen}
         threadId={threadId}
+        agentId={agentId}
         onClose={() => setTeamOpen(false)}
         onSummoned={mergeIncoming}
       />
