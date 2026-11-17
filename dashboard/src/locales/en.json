@@ -1476,6 +1476,8 @@
   },
   "chat": {
     "roster": {
+      "teamManualPick": "Swapped in by you",
+      "teamRename": "Click to rename",
       "teamMissingDep": "{{name}} is not in this team to receive the handoff",
       "teamSwap": "Swap",
       "teamRemove": "Remove",

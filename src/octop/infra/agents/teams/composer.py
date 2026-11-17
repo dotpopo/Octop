@@ -269,6 +269,7 @@ def decorate_draft(draft: dict[str, object], catalog: ExpertCatalog) -> dict[str
                 "slug": summary.id,
                 "label": labels.get(summary.id, summary.id),
                 "scene": scenes.get(summary.id, ""),
+                "description": (summary.description_zh or "").strip()[:60],
             }
             for summary in summaries[:80]
         ],

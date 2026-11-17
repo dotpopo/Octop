@@ -9,6 +9,7 @@ import {
   expertLabelsApi,
   teamTemplatesApi,
   type ComposedRole,
+  type ExpertCandidate,
   type ExpertLabel,
   type TeamTemplate,
 } from "../../../api/modules/teamTemplates";
@@ -28,7 +29,7 @@ interface Draft {
   roles: ComposedRole[];
   leader?: string;
   source?: "ai" | "rules";
-  candidates?: { slug: string; label: string; scene: string }[];
+  candidates?: ExpertCandidate[];
 }
 
 /**
@@ -51,6 +52,8 @@ export default function TeamSummonDialog({
   const [text, setText] = useState("");
   const [composing, setComposing] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [editingTitle, setEditingTitle] = useState(false);
+  const [titleDraft, setTitleDraft] = useState("");
 
   useEffect(() => {
     if (!open) return;
@@ -80,6 +83,15 @@ export default function TeamSummonDialog({
     }
   }, [open]);
 
+  const descOf = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const item of labels) {
+      const text = (item.description?.zh || "").trim();
+      if (text) map.set(item.id, text.slice(0, 60));
+    }
+    return (slug: string) => map.get(slug) ?? "";
+  }, [labels]);
+
   const nameOf = useMemo(() => {
     const map = new Map<string, string>();
     for (const item of labels) map.set(item.id, item.label?.zh || item.id);
@@ -92,7 +104,7 @@ export default function TeamSummonDialog({
       return {
         slug,
         label: nameOf(slug),
-        duty: "",
+        duty: descOf(slug),
         handoff: hop ? `${nameOf(hop.to)} · ${hop.artifact}` : "",
         handoff_to: hop?.to,
       };
@@ -154,7 +166,17 @@ export default function TeamSummonDialog({
     setDraft((prev) => {
       if (!prev) return prev;
       const roles = prev.roles.map((role, i) =>
-        i === index ? { slug, label: labelOf(slug), duty: "", handoff: "", why: "" } : role,
+        i === index
+          ? {
+              slug,
+              label: labelOf(slug),
+              duty:
+                (prev.candidates ?? []).find((item) => item.slug === slug)?.description ||
+                t("chat.roster.teamManualPick"),
+              handoff: "",
+              why: "",
+            }
+          : role,
       );
       const leader = roles.some((role) => role.slug === prev.leader)
         ? prev.leader
@@ -222,7 +244,36 @@ export default function TeamSummonDialog({
       {draft ? (
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           <div>
-            <div style={{ fontWeight: 600, fontSize: 15 }}>{draft.title}</div>
+            {editingTitle ? (
+              <Input
+                size="small"
+                autoFocus
+                value={titleDraft}
+                maxLength={40}
+                onChange={(event) => setTitleDraft(event.target.value)}
+                onBlur={() => {
+                  const next = titleDraft.trim();
+                  setDraft((prev) => (prev ? { ...prev, title: next || prev.title } : prev));
+                  setEditingTitle(false);
+                }}
+                onPressEnter={() => {
+                  const next = titleDraft.trim();
+                  setDraft((prev) => (prev ? { ...prev, title: next || prev.title } : prev));
+                  setEditingTitle(false);
+                }}
+              />
+            ) : (
+              <div
+                style={{ fontWeight: 600, fontSize: 15, cursor: "text" }}
+                title={t("chat.roster.teamRename")}
+                onClick={() => {
+                  setTitleDraft(draft.title);
+                  setEditingTitle(true);
+                }}
+              >
+                {draft.title}
+              </div>
+            )}
             {draft.reason ? (
               <div style={{ color: "var(--fn-text-tertiary)", fontSize: 12, marginTop: 4 }}>
                 {draft.reason}

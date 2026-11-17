@@ -33,6 +33,7 @@ export interface ExpertCandidate {
   slug: string;
   label: string;
   scene: string;
+  description?: string;
 }
 
 export interface ComposeDraft {
@@ -50,6 +51,7 @@ export interface ComposeDraft {
 export interface ExpertLabel {
   id: string;
   label: TemplateLabel;
+  description?: TemplateLabel;
   icon_name?: string;
   color?: string;
 }

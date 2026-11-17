@@ -1476,6 +1476,8 @@
   },
   "chat": {
     "roster": {
+      "teamManualPick": "你替换进来的角色",
+      "teamRename": "点击改名",
       "teamMissingDep": "接收方 {{name}} 不在这一组里",
       "teamSwap": "换人",
       "teamRemove": "移除",
