@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Button, Input, Modal, Spin } from "antd";
+import { Button, Input, Modal, Popover, Spin } from "antd";
 import { useTranslation } from "react-i18next";
 
 import { message } from "@/utils/antdMessage";
@@ -28,6 +28,7 @@ interface Draft {
   roles: ComposedRole[];
   leader?: string;
   source?: "ai" | "rules";
+  candidates?: { slug: string; label: string; scene: string }[];
 }
 
 /**
@@ -92,7 +93,7 @@ export default function TeamSummonDialog({
         slug,
         label: nameOf(slug),
         duty: "",
-        handoff: hop ? `→ ${nameOf(hop.to)} · ${hop.artifact}` : "",
+        handoff: hop ? `${nameOf(hop.to)} · ${hop.artifact}` : "",
       };
     });
     setDraft({
@@ -101,6 +102,11 @@ export default function TeamSummonDialog({
       reason: template.scene,
       roles,
       leader: template.leader_slug,
+      candidates: labels.map((item) => ({
+        slug: item.id,
+        label: item.label?.zh || item.id,
+        scene: "",
+      })),
     });
   };
 
@@ -122,12 +128,59 @@ export default function TeamSummonDialog({
           why: role.why,
         })),
         source: result.composed_by,
+        candidates: result.candidates,
       });
     } catch {
       message.error(t("chat.roster.teamComposeFailed"));
     } finally {
       setComposing(false);
     }
+  };
+
+  const labelOf = (slug: string) =>
+    (draft?.candidates ?? []).find((item) => item.slug === slug)?.label ?? slug;
+
+  const poolFor = (index: number) => {
+    if (!draft) return [];
+    const used = new Set(draft.roles.map((role) => role.slug));
+    const own = draft.roles[index]?.alternatives ?? [];
+    const rest = (draft.candidates ?? []).map((item) => item.slug);
+    return Array.from(new Set([...own, ...rest])).filter((slug) => !used.has(slug)).slice(0, 8);
+  };
+
+  const swapRole = (index: number, slug: string) => {
+    setDraft((prev) => {
+      if (!prev) return prev;
+      const roles = prev.roles.map((role, i) =>
+        i === index ? { slug, label: labelOf(slug), duty: "", handoff: "", why: "" } : role,
+      );
+      const leader = roles.some((role) => role.slug === prev.leader)
+        ? prev.leader
+        : roles[0]?.slug;
+      return { ...prev, roles, leader };
+    });
+  };
+
+  const removeRole = (index: number) => {
+    setDraft((prev) => {
+      if (!prev || prev.roles.length <= 2) return prev;
+      const roles = prev.roles.filter((_, i) => i !== index);
+      const leader = roles.some((role) => role.slug === prev.leader)
+        ? prev.leader
+        : roles[0]?.slug;
+      return { ...prev, roles, leader };
+    });
+  };
+
+  const addRole = (slug: string) => {
+    setDraft((prev) => {
+      if (!prev || prev.roles.length >= 6) return prev;
+      if (prev.roles.some((role) => role.slug === slug)) return prev;
+      return {
+        ...prev,
+        roles: [...prev.roles, { slug, label: labelOf(slug), duty: "", handoff: "", why: "" }],
+      };
+    });
   };
 
   const confirm = async () => {
@@ -200,7 +253,88 @@ export default function TeamSummonDialog({
                     >
                       {t("chat.roster.teamLeader")}
                     </span>
-                  ) : null}
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDraft((prev) => (prev ? { ...prev, leader: role.slug } : prev))
+                      }
+                      style={{
+                        padding: 0,
+                        border: "none",
+                        background: "transparent",
+                        color: "var(--fn-text-tertiary)",
+                        fontSize: 11,
+                        cursor: "pointer",
+                      }}
+                    >
+                      {t("chat.roster.teamMakeLeader")}
+                    </button>
+                  )}
+                  <span style={{ marginLeft: "auto", display: "flex", gap: 8 }}>
+                    <Popover
+                      trigger="click"
+                      placement="left"
+                      content={
+                        <div style={{ display: "flex", flexDirection: "column", gap: 2, width: 180 }}>
+                          {poolFor(index).length === 0 ? (
+                            <span style={{ fontSize: 12, color: "var(--fn-text-tertiary)" }}>
+                              {t("chat.roster.teamNoSwap")}
+                            </span>
+                          ) : (
+                            poolFor(index).map((slug) => (
+                              <button
+                                key={slug}
+                                type="button"
+                                onClick={() => swapRole(index, slug)}
+                                style={{
+                                  padding: "4px 6px",
+                                  border: "none",
+                                  borderRadius: 6,
+                                  background: "transparent",
+                                  textAlign: "left",
+                                  fontSize: 12,
+                                  cursor: "pointer",
+                                }}
+                              >
+                                {labelOf(slug)}
+                              </button>
+                            ))
+                          )}
+                        </div>
+                      }
+                    >
+                      <button
+                        type="button"
+                        style={{
+                          padding: 0,
+                          border: "none",
+                          background: "transparent",
+                          color: "var(--fn-color-brand)",
+                          fontSize: 11,
+                          cursor: "pointer",
+                        }}
+                      >
+                        {t("chat.roster.teamSwap")}
+                      </button>
+                    </Popover>
+                    <button
+                      type="button"
+                      disabled={draft.roles.length <= 2}
+                      onClick={() => removeRole(index)}
+                      style={{
+                        padding: 0,
+                        border: "none",
+                        background: "transparent",
+                        color: "var(--fn-text-tertiary)",
+                        fontSize: 11,
+                        cursor: draft.roles.length <= 2 ? "default" : "pointer",
+                        opacity: draft.roles.length <= 2 ? 0.4 : 1,
+                      }}
+                    >
+                      {t("chat.roster.teamRemove")}
+                    </button>
+                  </span>
                 </div>
                 {role.why || role.duty ? (
                   <div
@@ -229,6 +363,52 @@ export default function TeamSummonDialog({
               </div>
             ))}
           </div>
+          <Popover
+            trigger="click"
+            content={
+              <div style={{ display: "flex", flexDirection: "column", gap: 2, width: 180 }}>
+                {(draft.candidates ?? [])
+                  .filter((item) => !draft.roles.some((role) => role.slug === item.slug))
+                  .slice(0, 10)
+                  .map((item) => (
+                    <button
+                      key={item.slug}
+                      type="button"
+                      onClick={() => addRole(item.slug)}
+                      style={{
+                        padding: "4px 6px",
+                        border: "none",
+                        borderRadius: 6,
+                        background: "transparent",
+                        textAlign: "left",
+                        fontSize: 12,
+                        cursor: "pointer",
+                      }}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+              </div>
+            }
+          >
+            <button
+              type="button"
+              disabled={draft.roles.length >= 6}
+              style={{
+                alignSelf: "flex-start",
+                padding: "2px 8px",
+                border: "1px dashed var(--fn-border-secondary)",
+                borderRadius: 6,
+                background: "transparent",
+                color: "var(--fn-text-secondary)",
+                fontSize: 12,
+                cursor: draft.roles.length >= 6 ? "default" : "pointer",
+                opacity: draft.roles.length >= 6 ? 0.4 : 1,
+              }}
+            >
+              {t("chat.roster.teamAdd")}
+            </button>
+          </Popover>
           <div style={{ color: "var(--fn-text-tertiary)", fontSize: 12 }}>
             {t("chat.roster.teamCost", { count: draft.roles.length })}
           </div>

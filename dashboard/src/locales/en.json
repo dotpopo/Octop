@@ -1476,6 +1476,11 @@
   },
   "chat": {
     "roster": {
+      "teamSwap": "Swap",
+      "teamRemove": "Remove",
+      "teamAdd": "+ Add one",
+      "teamMakeLeader": "Make lead",
+      "teamNoSwap": "No alternates",
       "teamByAi": "Chosen by AI for this request; you can swap",
       "teamByRules": "Matched by keyword; you can swap",
       "team": "Team",

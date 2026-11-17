@@ -23,6 +23,14 @@ export interface ComposedRole {
   handoff: string;
   /** Why this role is needed; present when the lead's model composed the team. */
   why?: string;
+  /** Swappable roles, same scene first. */
+  alternatives?: string[];
+}
+
+export interface ExpertCandidate {
+  slug: string;
+  label: string;
+  scene: string;
 }
 
 export interface ComposeDraft {
@@ -34,6 +42,7 @@ export interface ComposeDraft {
   size: number;
   /** ai: the lead's model chose; rules: the keyword table matched. */
   composed_by?: "ai" | "rules";
+  candidates?: ExpertCandidate[];
 }
 
 export interface ExpertLabel {

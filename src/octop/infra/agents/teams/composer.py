@@ -178,7 +178,7 @@ def _role_payload(role: Role, labels: dict[str, str]) -> dict[str, str]:
     }
 
 
-def compose(text: str, catalog: ExpertCatalog) -> dict[str, object]:
+def _compose_rules(text: str, catalog: ExpertCatalog) -> dict[str, object]:
     """Return a draft. Never creates anything; the caller confirms first."""
     query = (text or "").strip().lower()
     labels = _labels(catalog)
@@ -232,6 +232,52 @@ def compose(text: str, catalog: ExpertCatalog) -> dict[str, object]:
         "size": 0,
         "composed_by": "rules",
     }
+
+
+def decorate_draft(draft: dict[str, object], catalog: ExpertCatalog) -> dict[str, object]:
+    """Attach the roster and a couple of swaps per role.
+
+    Swaps come from the same scene first: a landing-page team should offer
+    another content role, not a database engineer.
+    """
+    summaries = catalog.list_summaries()
+    labels = {summary.id: summary.label_zh for summary in summaries}
+    scenes = {summary.id: (summary.scene or "") for summary in summaries}
+    roles = draft.get("roles") or []
+    chosen = {str(role.get("slug")) for role in roles if isinstance(role, dict)}
+    decorated = []
+    for role in roles:
+        if not isinstance(role, dict):
+            continue
+        slug = str(role.get("slug") or "")
+        same_scene = [
+            summary.id
+            for summary in summaries
+            if summary.id not in chosen and scenes[summary.id] == scenes.get(slug)
+        ]
+        others = [
+            summary.id
+            for summary in summaries
+            if summary.id not in chosen and summary.id not in same_scene
+        ]
+        decorated.append({**role, "alternatives": (same_scene + others)[:2]})
+    return {
+        **draft,
+        "roles": decorated,
+        "candidates": [
+            {
+                "slug": summary.id,
+                "label": labels.get(summary.id, summary.id),
+                "scene": scenes.get(summary.id, ""),
+            }
+            for summary in summaries[:80]
+        ],
+    }
+
+
+def compose(text: str, catalog: ExpertCatalog) -> dict[str, object]:
+    """Keyword draft with the same shape the model path returns."""
+    return decorate_draft(_compose_rules(text, catalog), catalog)
 
 
 class ComposeUnavailable(Exception):
@@ -315,13 +361,16 @@ async def compose_ai(
     leader = str(data.get("leader") or "").strip()
     if leader not in {role["slug"] for role in roles}:
         leader = roles[0]["slug"]
-    return {
-        "kind": "intent",
-        "intent_id": "ai",
-        "composed_by": "ai",
-        "label": str(data.get("label") or "推荐团队").strip()[:40],
-        "reason": str(data.get("reason") or "").strip()[:160],
-        "leader": leader,
-        "roles": roles,
-        "size": len(roles),
-    }
+    return decorate_draft(
+        {
+            "kind": "intent",
+            "intent_id": "ai",
+            "composed_by": "ai",
+            "label": str(data.get("label") or "推荐团队").strip()[:40],
+            "reason": str(data.get("reason") or "").strip()[:160],
+            "leader": leader,
+            "roles": roles,
+            "size": len(roles),
+        },
+        catalog,
+    )

@@ -1476,6 +1476,11 @@
   },
   "chat": {
     "roster": {
+      "teamSwap": "换人",
+      "teamRemove": "移除",
+      "teamAdd": "+ 加一位",
+      "teamMakeLeader": "设为主理人",
+      "teamNoSwap": "暂无候补",
       "teamByAi": "由 AI 根据你的需求推荐，可换人",
       "teamByRules": "按关键词匹配，可换人",
       "team": "专家团",
