@@ -36,3 +36,13 @@ def test_template_ids_are_unique_and_cost_is_bounded() -> None:
     assert len(ids) == 8
     for template in TEMPLATES:
         assert 1 <= template.cost_tier <= 3
+
+
+def test_templates_expose_only_in_team_handoffs() -> None:
+    """An arrow to an expert who was not summoned cannot be acted on."""
+    for template in TEMPLATES:
+        members = set(template.member_slugs)
+        payload = template.to_api()
+        for hop in payload["handoffs"]:
+            assert hop["from"] in members, template.id
+            assert hop["to"] in members, template.id

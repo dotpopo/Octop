@@ -94,6 +94,7 @@ export default function TeamSummonDialog({
         label: nameOf(slug),
         duty: "",
         handoff: hop ? `${nameOf(hop.to)} · ${hop.artifact}` : "",
+        handoff_to: hop?.to,
       };
     });
     setDraft({
@@ -126,6 +127,7 @@ export default function TeamSummonDialog({
           duty: role.duty,
           handoff: role.handoff,
           why: role.why,
+          handoff_to: role.handoff_to,
         })),
         source: result.composed_by,
         candidates: result.candidates,
@@ -358,6 +360,21 @@ export default function TeamSummonDialog({
                     }}
                   >
                     {`→ ${role.handoff}`}
+                  </div>
+                ) : null}
+                {role.handoff_to &&
+                !draft.roles.some((item) => item.slug === role.handoff_to) ? (
+                  <div
+                    style={{
+                      marginLeft: 22,
+                      marginTop: 2,
+                      color: "var(--fn-color-warning, #d97706)",
+                      fontSize: 11,
+                    }}
+                  >
+                    {t("chat.roster.teamMissingDep", {
+                      name: labelOf(role.handoff_to),
+                    })}
                   </div>
                 ) : null}
               </div>

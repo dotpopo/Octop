@@ -25,6 +25,8 @@ export interface ComposedRole {
   why?: string;
   /** Swappable roles, same scene first. */
   alternatives?: string[];
+  /** Who receives this role's output. */
+  handoff_to?: string;
 }
 
 export interface ExpertCandidate {

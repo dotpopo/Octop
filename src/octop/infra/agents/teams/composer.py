@@ -323,7 +323,7 @@ async def compose_ai(
         "你在为一个对话组建专家团队。只能从给定候选里选择，禁止编造 id。\n"
         '返回 JSON：{"label": 团队名, "reason": 一句话说明为什么这样配, '
         '"leader": 候选 id, "roles": [{"slug": 候选 id, "why": 为什么需要这位, '
-        '"duty": 负责什么, "handoff": 交给谁·产出什么}]}\n'
+        '"duty": 负责什么, "handoff": 交给谁·产出什么, "handoff_to": 目标候选 id}]}\n'
         "人数 2-5，按依赖顺序排列，第一位是主理人。"
     )
     human = f"用户需求：{query}\n\n候选专家：\n{roster}"
@@ -344,6 +344,7 @@ async def compose_ai(
             continue
         seen.add(slug)
         label = next((s.label_zh for s in catalog.list_summaries() if s.id == slug), slug)
+        target = str(item.get("handoff_to") or "").strip()
         roles.append(
             {
                 "slug": slug,
@@ -351,6 +352,7 @@ async def compose_ai(
                 "duty": str(item.get("duty") or "").strip()[:80],
                 "handoff": str(item.get("handoff") or "").strip()[:80],
                 "why": str(item.get("why") or "").strip()[:120],
+                "handoff_to": target if target in ids else "",
             }
         )
         if len(roles) == 5:

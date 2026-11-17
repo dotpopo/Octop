@@ -26,15 +26,20 @@ class TeamTemplate:
         return (self.leader_slug, *self.member_slugs)
 
     def to_api(self) -> dict[str, object]:
+        members = set(self.member_slugs)
         return {
             "id": self.id,
             "label": self.label,
             "scene": self.scene,
             "leader_slug": self.leader_slug,
             "member_slugs": list(self.member_slugs),
+            # Only in-team handoffs: a template names a subset of a longer
+            # workflow, and an arrow to someone who was not summoned is a
+            # dependency the reader cannot act on.
             "handoffs": [
                 {"from": src, "to": dst, "artifact": artifact}
                 for src, dst, artifact in self.handoffs
+                if src in members and dst in members
             ],
             "cost_tier": self.cost_tier,
             "source": self.source,
