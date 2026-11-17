@@ -32,6 +32,8 @@ def _row_to_round(row: DbRow) -> Round:
         status=str(row["status"]),
         opened_at=int(row["opened_at"]),
         closed_at=int(closed) if closed is not None else None,
+        presentation=str(row["presentation"] or "verdict"),
+        summary_message_id=(str(row["summary_message_id"]) if row["summary_message_id"] else None),
     )
 
 
@@ -65,8 +67,9 @@ class RoomRoundRepo:
                     """
                     INSERT INTO room_round
                       (round_id, thread_id, mode, trigger_message_id,
-                       speakers_json, status, opened_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                       speakers_json, status, opened_at, presentation,
+                       summary_message_id)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         round.round_id,
@@ -76,6 +79,8 @@ class RoomRoundRepo:
                         payload,
                         round.status,
                         round.opened_at,
+                        round.presentation,
+                        round.summary_message_id,
                     ),
                 )
         except Exception:
@@ -93,10 +98,10 @@ class RoomRoundRepo:
             conn.execute(
                 """
                 UPDATE room_round
-                SET speakers_json = ?, status = ?, closed_at = ?
+                SET speakers_json = ?, status = ?, closed_at = ?, summary_message_id = ?
                 WHERE round_id = ?
                 """,
-                (payload, round.status, closed, round.round_id),
+                (payload, round.status, closed, round.summary_message_id, round.round_id),
             )
         return round
 

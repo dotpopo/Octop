@@ -496,26 +496,39 @@ L2 从现有团衍生 → 另存为 / 加一个角色 / 换主理人（增量修
 
 **不变式**：模式切换不改变已完成轮次；`dispatch` 是默认值，名册为空时行为与现状完全等价（保证 R4 回归）。
 
-#### 4.8.6 M5/M6 轮次与发言
+#### 4.8.6 M5/M6 结论卡与执行记录
 
-轮次状态：`open` → `closed` ｜ `open` → `aborted`
-发言状态（`speakers_json[]`）：`pending` → `speaking` → `done` ｜ `pending` → `skipped` ｜ `speaking` → `late`
+团队回答的默认形态是**一条结论**,不是 N 条发言。小白要的是「这件事怎么办」,
+不是「五个人轮流说了一遍」。
+
+- 主理人接单:拆解任务、决定调用谁、能并行就并行。
+- 成员产出写进**执行记录**,不进入主对话流。
+- 主理人输出**一条结论消息**:`结论 / 依据(谁给的) / 分歧 / 下一步`。
+- 用户默认只读这一条,需要过程时展开「N 位专家的执行记录」。
+- `roundtable`(旁听)是显式开关,逐条显示成员消息,默认关闭。
+
+分歧不隐藏:结论里的「分歧」段列出未达成一致的点与各自理由。隐藏分歧比依次发言更糟。
+
+轮次状态:`open` → `closed` → `summarized` ｜ `open` → `aborted`
+发言状态(`speakers_json[]`):`pending` → `speaking` → `done` ｜ `pending` → `skipped` ｜ `speaking` → `late`
 
 | 事件 | 对象 | 从 | 到 | 守卫 |
 |---|---|---|---|---|
 | `open_round` | M5 | 无 | open | 该 thread 无 open 轮次 |
-| `speaker_start` | M6 | pending | speaking | 该成员在 active 名册且不忙 |
-| `speaker_done` | M6 | speaking | done | 消息已落 `thread_messages` |
-| `speaker_skip` | M6 | pending | skipped | 空转守卫命中（IDLE_BODY）或成员忙 |
-| `speaker_late` | M6 | speaking | late | 本轮已 closed 后才返回 |
-| `close_round` | M5 | open | closed | 所有 speaker 非 pending/speaking |
+| `speaker_start` | M6 | pending | speaking | 成员在 active 名册且不忙 |
+| `speaker_done` | M6 | speaking | done | 产出已写执行记录 |
+| `speaker_skip` | M6 | pending | skipped | 空转守卫命中或成员忙 |
+| `speaker_late` | M6 | speaking | late | 本轮 closed 后才返回 |
+| `close_round` | M5 | open | closed | 无 pending;仍在 speaking 的转 late |
+| `attach_summary` | M5 | closed | summarized | 主理人结论消息已写进 `thread_messages` |
 | `abort_round` | M5 | open | aborted | 用户中断或会话删除 |
 
 **不变式**：
 1. 同会话同时最多一个 `open`（DB 部分唯一索引 `WHERE status='open'`）。
-2. `speakers_json` 的顺序在一轮内不可变（`order` 字段写入后只读）。
-3. `done` / `skipped` / `late` 都是终态，不可回到 `speaking`。
-4. 轮次里出现的 `agent_id` 必须是本轮开始时 active 的成员；中途撤下的成员只允许走 `late`，不允许再 `speaker_start`。
+2. `speakers_json` 的顺序在一轮内不可变。
+3. `done` / `skipped` / `late` 都是终态。
+4. **`verdict` 模式下 `closed` 的轮次必须有结论消息**；缺结论的轮次在 UI 上算未完成，不能当作成功。
+5. 中途撤下的成员只允许走 `late`，不允许再 `speaker_start`。
 
 #### 4.8.7 M7 成本知情
 
@@ -564,7 +577,7 @@ L2 从现有团衍生 → 另存为 / 加一个角色 / 换主理人（增量修
 | 1 | 房间成员 **2–6 人**、轮次 ≤3、单轮消息 ≤10 | `repos/hermes-agent/gateway/hosted_room_discussion.py:27-30` | L1 团队上限 5；`exec-team` 6 人是唯一例外，与上游 6 人上限一致 |
 | 2 | 成员状态机 `idle|executing|waiting|parked|done|failed|unfinished` | `hosted_room_discussion.py:277-295`、ZCode `dynamic-workflow-run-roster.port.ts:55-64` | 我们的 `pending/speaking/done/skipped/late` 是其子集；**不要再造新词** |
 | 3 | 主理人路由：未点名消息先给 Lead；**Lead 选出的人不在名单内 → 只唤醒 Lead 自己，绝不广播** | `hosted_room_lead.py:1-16` | M5/M6 守卫：`speaker_start` 前校验成员在本轮 active 名单，否则退化为只叫主理人 |
-| 4 | 房间上限 12、模式 `everyone`/`admin`、轮流顺序「admin 先，且前者发完才轮到后者」 | `repos/DS-Bot/ds-bot/src/host/constants.js:56,59`、`groups.js:1-15` | `ROSTER_MAX=10` 有依据；`dispatch`≈`admin`、`discussion`≈`everyone`，语义一一对应 |
+| 4 | 房间上限 12、模式 `everyone`/`admin`、发言顺序「admin 先」 | `repos/DS-Bot/ds-bot/src/host/constants.js:56,59`、`groups.js:1-15` | `ROSTER_MAX=10` 有依据；`dispatch`≈`admin`、`discussion`≈`everyone` 指参与范围，呈现仍是一张结论卡 |
 | 5 | 交接面板的 `N of M` 计数与列表行**同源计算** | `repos/OpenBot/app/src/lib/agents/handoff-roster.ts:44-50` | footer「已选 N 位」必须由同一 `selected[]` 派生，不许另存计数 |
 | 6 | 三种「停」分开表述：`Settled — nobody had more to say` / `Reached the round limit` / 消息上限 | `group-chat-locales.ts` 的 `cycleSettled/cycleBounded/cycleMessageCap` | 轮次收尾文案三条：`本轮讨论收敛` / `已达轮次上限` / `本轮消息已达上限`，不复用「已结束」 |
 | 7 | 截断要说明并给替代：`[Reply truncated. Ask the Bot to share the full result as a file.]` | `hosted_room_discussion.py:33` | 群聊长回复截断时提示「已截断，可让该成员把完整结果写成文件」 |
@@ -608,7 +621,7 @@ L2 从现有团衍生 → 另存为 / 加一个角色 / 换主理人（增量修
 | 字段 | 类型 | 说明 |
 |---|---|---|
 | thread_id | TEXT PK | |
-| mode | TEXT NOT NULL DEFAULT 'dispatch' | `dispatch`（现状，host 派工）/ `discussion`（轮流发言） |
+| mode | TEXT NOT NULL DEFAULT 'dispatch' | `dispatch`（只有主理人答）/ `discussion`（全员参与，仍输出一张结论卡） |
 | team_ack_at | INTEGER NULL | 专家团成本知情确认时间（服务端留痕，前端另有本地记忆） |
 | updated_at | INTEGER NOT NULL | |
 
@@ -626,10 +639,12 @@ L2 从现有团衍生 → 另存为 / 加一个角色 / 换主理人（增量修
 | id | INTEGER PK | |
 | round_id | TEXT | UNIQUE NOT NULL，ULID |
 | thread_id | TEXT | NOT NULL |
-| mode | TEXT | NOT NULL：`dispatch` / `discussion` |
+| mode | TEXT | NOT NULL：`dispatch` / `discussion`（是否全员参与） |
 | trigger_message_id | TEXT | NOT NULL：引发本轮的用户消息 |
 | speakers_json | TEXT | NOT NULL：`[{agent_id, order, status}]`，status ∈ `pending/speaking/done/skipped/late` |
-| status | TEXT | NOT NULL DEFAULT 'open'：`open` / `closed` / `aborted` |
+| presentation | TEXT | NOT NULL DEFAULT 'verdict'：`verdict`（一条结论）/ `roundtable`（旁听，逐条） |
+| status | TEXT | NOT NULL DEFAULT 'open'：`open` / `closed` / `summarized` / `aborted` |
+| summary_message_id | TEXT | NULL：主理人的结论消息；缺它就是未完成 |
 | opened_at / closed_at | INTEGER | |
 
 - 唯一：`UNIQUE(thread_id, round_id)`；索引 `idx_room_round_open(thread_id, status)`。
@@ -758,7 +773,7 @@ class TeamTemplate:
 | T-002 | DB 迁移 | 029/030/031 成对迁移 + `migrate.py` 幂等 + 版本断言 bump | 001 | `uv run pytest tests/unit/db` 过 |
 | T-003 | 会话名册服务 | `ThreadMemberService`：增删查、幂等复活、置顶、批量、`peer_allowlist_for()` | 002 | unit 过 |
 | T-004 | 房间模式服务 | `RoomStateService` + 专家团知情留痕 | 002 | unit 过 |
-| T-005 | 轮次调度 | `rounds.py`：@直达 / 派工 / 讨论；空转守卫（移植 DS-Bot `IDLE_BODY`）；busy 判定 | — | unit 过（含空转/忙人用例） |
+| T-005 | 结论卡轮次 | `rounds.py`：主理人接单、成员执行、`close` 后必须 `attach_summary`；空转守卫；busy 判定 | — | unit 过（含缺结论、空转、忙人） |
 | T-006 | 专家生成服务 | `experts/forge.py`：draft→create、配额、回滚、审计；`default_init_prompt` 落库 | 002 | unit 过 |
 | T-007 | 召唤工具 | `summon_expert` / `create_expert` 工具注入（默认关闭 + 审批） | 006 | 测试 agent 可调通 |
 | T-008 | REST + 错误码 | §5.2 全部端点；9 个错误码四处同步 | 003,004,006 | api 测试过 |
@@ -766,7 +781,7 @@ class TeamTemplate:
 | T-010 | 选择器升级（V1/V2） | `ExpertPickerPopover` 加置顶与分类；新增 `ExpertSummonDialog`（多选网格 + 已选 N + 确认） | 008 | vitest + 手测 |
 | T-011 | 名册条（V3/S4） | `SessionMemberRail`：横向头像条 + 翻页 + 团队组 chip + hover 成员 | 008 | vitest + 手测 |
 | T-012 | 专家团知情与切换守卫 | 成本确认弹窗（一次记忆）+ 团队↔单专家切换开新对话 | 011 | 手测（含"不再提示"） |
-| T-013 | 上墙署名与轮次落痕 | `team_manager` 投影加署名；`room_rounds` 表读写（§5.1 032）；迟到发言 @ 提问者 | 005 | 手测多发言人 |
+| T-013 | 执行记录与结论卡 | 成员产出进执行记录（折叠）；主理人一条结论消息；旁听模式显式开启 | 005 | 手测：一轮只多一条主消息 |
 | T-014 | 回归与集成 | 生成→召唤→群聊→撤下全链路；旧团队房间/单专家/IM 回归 | 全部 | §7 全绿 |
 | **T-015** | **agency 导入器 + 首批入库** | `scripts/import_agency_agents.py`（一次性，按 §5.5 映射）；首批 60 位（22 部门各 2–3 + 8 个模板团全员）写入 `library/` | — | 导入 60 个包；`GET /api/experts` 数量正确；抽样 5 位能在会话中正常人格化 |
 | **T-016** | **部门分类与卡片信息层次** | 专家中心/选择器加部门 tab（emoji + 部门色）；卡片副标题改 `vibe`；头像兜底 `emoji` | T-015, T-010 | vitest + 手测（分类切换、空部门、emoji 兜底） |

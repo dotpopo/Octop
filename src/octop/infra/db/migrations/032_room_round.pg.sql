@@ -7,6 +7,8 @@ CREATE TABLE IF NOT EXISTS room_round (
   mode               TEXT   NOT NULL,
   trigger_message_id TEXT   NOT NULL,
   speakers_json      TEXT   NOT NULL,
+  presentation       TEXT    NOT NULL DEFAULT 'verdict',
+  summary_message_id TEXT,
   status             TEXT   NOT NULL DEFAULT 'open',
   opened_at          BIGINT NOT NULL,
   closed_at          BIGINT

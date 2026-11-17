@@ -1,6 +1,6 @@
 # Expert collaboration contract
 
-> Rules, not a record. Design: `docs/专家/专家功能-技术设计与开发实施交接文档.md` in the buddy workspace.
+> Rules, not a record. Design: `design.md` in this directory.
 > Conflict resolves here. A rule that can become a check deletes this sentence.
 
 ## 1. 不可谈判
@@ -10,6 +10,7 @@
 3. **空名册等价**：会话没有名册成员时，行为与未接入名册一致。判据是同一组响应快照相同（时间戳与随机 id 除外）。
 4. **单写者**：一轮对话一条写入路径。新表只做旁路读取与独立记录，不接管 turn 语义。
 5. **一屏验收**：每个可见元素有 ego 截图与实测值，低于 9 分回到实现。
+6. **团队默认一条结论**：成员产出进执行记录，主对话只多主理人的一条结论；缺结论的轮次不算完成。
 
 ## 2. 拒绝重复的失败
 
@@ -45,6 +46,7 @@ cd dashboard && npx vitest run
 | V6 | 部分成功 | 列出失败名单 |
 | V7 | 空态 | 区分无专家、搜不到、还没建 |
 | V8 | 搜索无结果 | 回显关键词并给下一步 |
+| V9 | 团队回答 | 主对话只多一条结论，含结论 / 依据 / 分歧 / 下一步；执行记录可展开 |
 
 本次必须绿：V1、V3。V2、V5–V8 随对应 UI 落地后适用；V4 随专家团落地后适用。一项一张截图，路径写进提交说明。
 

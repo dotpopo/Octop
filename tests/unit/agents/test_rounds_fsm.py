@@ -14,18 +14,22 @@ from octop.infra.agents.teams.rounds import (
     DONE,
     LATE,
     PENDING,
+    PRESENTATION_ROUNDTABLE,
     ROUND_ABORTED,
     ROUND_CLOSED,
     ROUND_OPEN,
+    ROUND_SUMMARIZED,
     SKIPPED,
     SPEAKING,
     Round,
     RoundError,
     abort,
+    attach_summary,
     close,
     finish,
     looks_idle,
     mark_late,
+    needs_summary,
     open_round,
     skip,
     start,
@@ -183,7 +187,63 @@ def test_idle_guard(text: str, idle: bool) -> None:
     assert looks_idle(text) is idle
 
 
-EVENTS = ("start:a1", "start:a2", "done:a1", "skip:a1", "close", "abort")
+def test_verdict_round_needs_a_summary_after_close() -> None:
+    settled = close(_close_all(), now=200)
+    assert needs_summary(settled) is True
+    summarized = attach_summary(settled, "msg_summary")
+    assert summarized.status == ROUND_SUMMARIZED
+    assert summarized.summary_message_id == "msg_summary"
+    assert needs_summary(summarized) is False
+
+
+def test_summary_requires_a_closed_round() -> None:
+    with pytest.raises(RoundError) as exc:
+        attach_summary(_round(), "msg")
+    assert exc.value.code == "ROUND_NOT_CLOSED"
+
+
+def test_summary_is_written_once() -> None:
+    summarized = attach_summary(close(_close_all(), now=1), "m1")
+    with pytest.raises(RoundError) as exc:
+        attach_summary(summarized, "m2")
+    assert exc.value.code == "ROUND_ALREADY_SUMMARIZED"
+
+
+def test_summary_refuses_an_empty_id() -> None:
+    with pytest.raises(RoundError) as exc:
+        attach_summary(close(_close_all(), now=1), "   ")
+    assert exc.value.code == "ROUND_SUMMARY_EMPTY"
+
+
+def test_roundtable_presents_each_speaker_and_needs_no_summary() -> None:
+    round = open_round(
+        round_id="r2",
+        thread_id="t1",
+        mode="discussion",
+        trigger_message_id="m1",
+        agent_ids=["a1", "a2"],
+        now=0,
+        presentation=PRESENTATION_ROUNDTABLE,
+    )
+    settled = close(skip(skip(round, "a1"), "a2"), now=5)
+    assert needs_summary(settled) is False
+
+
+def test_unknown_presentation_is_refused() -> None:
+    with pytest.raises(RoundError) as exc:
+        open_round(
+            round_id="r3",
+            thread_id="t1",
+            mode="discussion",
+            trigger_message_id="m1",
+            agent_ids=["a1"],
+            now=0,
+            presentation="ticker",
+        )
+    assert exc.value.code == "ROUND_PRESENTATION_UNKNOWN"
+
+
+EVENTS = ("start:a1", "start:a2", "done:a1", "skip:a1", "close", "summarize", "abort")
 
 
 def _apply(round: Round, event: str) -> Round:
@@ -196,11 +256,13 @@ def _apply(round: Round, event: str) -> Round:
         return skip(round, agent)
     if verb == "close":
         return close(round, now=round.opened_at + 1)
+    if verb == "summarize":
+        return attach_summary(round, "msg_summary")
     return abort(round, now=round.opened_at + 1)
 
 
 def test_sequences_keep_the_invariants() -> None:
-    """1,554 sequences of length one to four; a refusal is a legal outcome."""
+    """2,400 sequences of length one to four; a refusal is a legal outcome."""
     runs = 0
     for length in range(1, 5):
         for sequence in itertools.product(EVENTS, repeat=length):
@@ -213,7 +275,12 @@ def test_sequences_keep_the_invariants() -> None:
                 except RoundError:
                     break
                 runs += 1
-                assert round.status in {ROUND_OPEN, ROUND_CLOSED, ROUND_ABORTED}
+                assert round.status in {
+                    ROUND_OPEN,
+                    ROUND_CLOSED,
+                    ROUND_SUMMARIZED,
+                    ROUND_ABORTED,
+                }
                 assert [item.agent_id for item in round.speakers] == order
                 for item in round.speakers:
                     if item.status in {DONE, SKIPPED, LATE}:
@@ -222,6 +289,8 @@ def test_sequences_keep_the_invariants() -> None:
                         settled[item.agent_id] = item.status
                 if round.status != ROUND_OPEN:
                     assert round.closed_at is not None
-                if round.status == ROUND_CLOSED:
+                if round.status == ROUND_SUMMARIZED:
+                    assert round.summary_message_id
+                if round.status in {ROUND_CLOSED, ROUND_SUMMARIZED}:
                     assert all(item.status in {DONE, SKIPPED, LATE} for item in round.speakers)
-    assert runs > 1500
+    assert runs > 2000

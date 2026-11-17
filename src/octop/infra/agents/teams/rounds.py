@@ -18,7 +18,12 @@ LATE = "late"
 
 ROUND_OPEN = "open"
 ROUND_CLOSED = "closed"
+ROUND_SUMMARIZED = "summarized"
 ROUND_ABORTED = "aborted"
+
+PRESENTATION_VERDICT = "verdict"
+PRESENTATION_ROUNDTABLE = "roundtable"
+PRESENTATIONS = frozenset({PRESENTATION_VERDICT, PRESENTATION_ROUNDTABLE})
 
 MODE_DISPATCH = "dispatch"
 MODE_DISCUSSION = "discussion"
@@ -83,6 +88,8 @@ class Round:
     status: str
     opened_at: int
     closed_at: int | None = None
+    presentation: str = PRESENTATION_VERDICT
+    summary_message_id: str | None = None
 
     def speaker(self, agent_id: str) -> Speaker:
         for item in self.speakers:
@@ -121,11 +128,14 @@ def open_round(
     trigger_message_id: str,
     agent_ids: list[str],
     now: int,
+    presentation: str = PRESENTATION_VERDICT,
 ) -> Round:
     if not agent_ids:
         raise RoundError("ROUND_NEEDS_SPEAKERS")
     if len(set(agent_ids)) != len(agent_ids):
         raise RoundError("ROUND_DUPLICATE_SPEAKER")
+    if presentation not in PRESENTATIONS:
+        raise RoundError("ROUND_PRESENTATION_UNKNOWN", presentation)
     speakers = tuple(
         Speaker(agent_id=agent_id, order=index) for index, agent_id in enumerate(agent_ids)
     )
@@ -137,6 +147,7 @@ def open_round(
         speakers=speakers,
         status=ROUND_OPEN,
         opened_at=now,
+        presentation=presentation,
     )
 
 
@@ -187,6 +198,29 @@ def close(round: Round, now: int) -> Round:
         replace(item, status=LATE) if item.status == SPEAKING else item for item in round.speakers
     )
     return replace(round, speakers=speakers, status=ROUND_CLOSED, closed_at=now)
+
+
+def attach_summary(round: Round, message_id: str) -> Round:
+    """The lead's single verdict. Without it the round is not complete."""
+    if round.summary_message_id:
+        raise RoundError("ROUND_ALREADY_SUMMARIZED")
+    if round.status != ROUND_CLOSED:
+        raise RoundError("ROUND_NOT_CLOSED", round.status)
+    if not message_id.strip():
+        raise RoundError("ROUND_SUMMARY_EMPTY")
+    return replace(
+        round,
+        status=ROUND_SUMMARIZED,
+        summary_message_id=message_id.strip(),
+    )
+
+
+def needs_summary(round: Round) -> bool:
+    return (
+        round.presentation == PRESENTATION_VERDICT
+        and round.status == ROUND_CLOSED
+        and not round.summary_message_id
+    )
 
 
 def abort(round: Round, now: int) -> Round:

@@ -9,10 +9,17 @@ from __future__ import annotations
 
 import pytest
 
-from octop.infra.agents.teams.rounds import abort, close, open_round, skip
+from octop.infra.agents.teams.rounds import (
+    abort,
+    attach_summary,
+    close,
+    needs_summary,
+    open_round,
+    skip,
+)
 from octop.infra.db.migrate import run_migrations
 from octop.infra.db.pool import SqlitePool
-from octop.infra.db.repos.room_round import RoundAlreadyOpen, RoomRoundRepo
+from octop.infra.db.repos.room_round import RoomRoundRepo, RoundAlreadyOpen
 from octop.infra.db.repos.thread_room_state import (
     MODE_DISCUSSION,
     MODE_DISPATCH,
@@ -113,3 +120,28 @@ def test_close_stale_clears_a_crashed_round(pool: SqlitePool) -> None:
     repo.open(_round())
     assert repo.close_stale(THREAD) == 1
     assert repo.get_open(THREAD) is None
+
+
+def test_presentation_defaults_to_verdict(pool: SqlitePool) -> None:
+    repo = RoomRoundRepo(pool)
+    repo.open(_round())
+    loaded = repo.get("r1")
+    assert loaded is not None
+    assert loaded.presentation == "verdict"
+
+
+def test_a_closed_round_is_incomplete_until_the_summary_lands(pool: SqlitePool) -> None:
+    repo = RoomRoundRepo(pool)
+    round = repo.open(_round())
+    round = skip(skip(round, "a1"), "a2")
+    repo.save(close(round, now=200))
+
+    loaded = repo.get("r1")
+    assert loaded is not None
+    assert needs_summary(loaded) is True
+
+    repo.save(attach_summary(loaded, "msg_summary"))
+    done = repo.get("r1")
+    assert done is not None
+    assert (done.status, done.summary_message_id) == ("summarized", "msg_summary")
+    assert needs_summary(done) is False
