@@ -121,6 +121,8 @@ import {
   setPluginUiDockHandlers,
 } from "../../plugins/toolRenderers";
 import styles from "./index.module.less";
+import { parseGoalReceiptText } from "./components/goalCopy";
+import { deriveMessageContent } from "./utils/messageContent";
 
 export default function ChatPage() {
   return <ChatPageInner />;
@@ -1380,7 +1382,20 @@ function ChatPageInner() {
     ],
   );
 
-  const hasMessages = messages.length > 0;
+  // A transcript that holds only goal commands or goal receipts renders as
+  // chips inside the floating panel, so the page would otherwise be blank.
+  const hasMessages = useMemo(
+    () =>
+      messages.some((message) => {
+        const { textContent } = deriveMessageContent(message);
+        if (parseGoalReceiptText(textContent) !== null) return false;
+        if (message.role === "user" && textContent.trimStart().startsWith("/goal")) {
+          return false;
+        }
+        return true;
+      }),
+    [messages],
+  );
   // On hard refresh / deep-link into a thread, messages start empty. Showing
   // Welcome until history returns looks like a full page flash. Keep the list
   // shell while that thread is still hydrating.
