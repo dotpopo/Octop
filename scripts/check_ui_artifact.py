@@ -51,14 +51,15 @@ def main() -> int:
         (BUILT / "assets" / name).read_text(encoding="utf-8", errors="ignore")
         for name in entries
     )
-    for chunk in sorted((BUILT / "assets").glob("index.*.js")):
+    # Locale bundles and lazy chunks do not follow the index.* name pattern.
+    for chunk in sorted((BUILT / "assets").glob("*.js")):
         if args.marker not in chunk.read_text(encoding="utf-8", errors="ignore"):
             continue
         if chunk.name in referenced or chunk.name in html:
             print(f"check-ui-artifact: ok, {chunk.name} contains {args.marker!r}")
             return 0
 
-    others = sorted(p.name for p in (BUILT / "assets").glob("index.*.js"))
+    others = sorted(p.name for p in (BUILT / "assets").glob("*.js"))
     print(
         f"check-ui-artifact: {args.marker!r} missing from {', '.join(entries)} "
         f"and their chunks; entry looks stale (bundles on disk: {', '.join(others)})"
