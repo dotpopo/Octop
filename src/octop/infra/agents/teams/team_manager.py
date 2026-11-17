@@ -337,8 +337,6 @@ class TeamManager:
         try:
             if not self._held_for_verdict(event):
                 await self._publish_reply(event, room)
-            else:
-                self._note_verdict_answer(event, room)
         finally:
             self._finish_room_turn(room)
 
@@ -684,12 +682,19 @@ class TeamManager:
         # pending verdict (if any) would be one member short.
         self._cancel_verdict(room)
 
-    def _note_verdict_answer(self, event: ReplyEvent, room: str) -> None:
-        if not room:
-            return
-        answer = (event.reply_text or "").strip() or (event.error_text or "").strip()
-        if self._verdict.note_answer(room, str(event.target_agent_id or ""), answer):
+    def _on_member_answer(self, room: str, member_id: str, answer: str) -> bool:
+        """Record one member answer; returns True when the host reply is held.
+
+        The answer has to come from the member's own output, which only the
+        inbox seam has. ``ReplyEvent.reply_text`` is the *host's* synthesis — and
+        that is exactly what a verdict round suppresses, so reading it there
+        recorded empty answers and produced a verdict about missing answers.
+        """
+        if not self._verdict.tracks(room):
+            return False
+        if self._verdict.note_answer(room, member_id, answer):
             self._schedule_verdict(room)
+        return True
 
     def _held_for_verdict(self, event: ReplyEvent) -> bool:
         """A member reply in a tracked room is never answered by the host alone.
@@ -912,7 +917,7 @@ class TeamManager:
             stream_peer=self.stream_peer_to_room,
             stream_host=self.stream_host_followup_to_room,
             take_prompt=self.take_peer_prompt,
-            verdict=self._verdict,
+            hold_member=self._on_member_answer,
         )
 
     # -- jobs / runtime -------------------------------------------------------
@@ -2239,7 +2244,7 @@ def _patch_inbox_wrapup(
     *,
     stream_followup: Callable[..., Any] | None,
     is_team: Callable[[str], bool] | None = None,
-    verdict: VerdictBook | None = None,
+    hold_member: Callable[[str, str, str], bool] | None = None,
 ) -> None:
     """Run async host wrap-up through the room stream, not a blocking ``call()``."""
     if inbox is None or stream_followup is None:
@@ -2268,7 +2273,12 @@ def _patch_inbox_wrapup(
             return await _fallback(msg, result_text, error_text)
         if callable(is_team) and not is_team(host_id):
             return await _fallback(msg, result_text, error_text)
-        if verdict is not None and verdict.tracks(room):
+        answer = (result_text or error_text or "").strip()
+        if hold_member is not None and hold_member(
+            room,
+            str(getattr(msg, "target_agent_id", "") or ""),
+            answer,
+        ):
             # One verdict is written per round; a per-member reply here would
             # be the fourth half-conclusion the reader has to merge by hand.
             metadata = getattr(msg, "metadata", None)
@@ -2488,7 +2498,7 @@ def wire_host_dispatch(
     stream_peer: Callable[..., Any] | None = None,
     stream_host: Callable[..., Any] | None = None,
     take_prompt: Callable[[str, str | None], tuple[str, str] | None] | None = None,
-    verdict: VerdictBook | None = None,
+    hold_member: Callable[[str, str, str], bool] | None = None,
 ) -> None:
     """Patch harness TeamManager so async ``ask_agent`` uses inbox + room stream."""
     if harness_team is None:
@@ -2559,7 +2569,7 @@ def wire_host_dispatch(
         getattr(harness_team, "inbox", None),
         stream_followup=stream_followup,
         is_team=is_team,
-        verdict=verdict,
+        hold_member=hold_member,
     )
 
     original_invoke = getattr(harness_team, "_invoke_peer", None)

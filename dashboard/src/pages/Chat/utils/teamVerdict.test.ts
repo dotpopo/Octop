@@ -49,6 +49,43 @@ describe("parseTeamVerdict", () => {
     expect(parseTeamVerdict(text)).toBeNull();
   });
 
+  it("reads bold labels with the body after the colon", () => {
+    // The live host reply: every section is `**结论**：…` on its own line.
+    const text = [
+      "**结论**：本轮无法形成有效会诊结论——前端开发者未产出答案。",
+      "",
+      "**依据**：前端开发者实际回复为「本轮没有产出」。",
+      "",
+      "**分歧**：无——因为没有产出，不存在可比较的立场。",
+      "",
+      "**下一步**：重新派发同一问题。",
+    ].join("\n");
+    const sections = parseTeamVerdict(text);
+    expect(sections?.map((item) => item.key)).toEqual([
+      "conclusion",
+      "evidence",
+      "disagreement",
+      "next",
+    ]);
+    expect(sections?.[2].body).toContain("不存在可比较的立场");
+  });
+
+  it("reads four labels flattened into one paragraph", () => {
+    // Taken from a real host reply: the model wrote all four sections in one
+    // line, which is exactly what a heading-only parser loses.
+    const text =
+      "结论：本轮无法形成有效会诊结论——前端开发者未产出答案。依据：前端开发者实际回复为「本轮没有产出」。分歧：无。下一步：重新向前端开发者派发同一问题。";
+    const sections = parseTeamVerdict(text);
+    expect(sections?.map((item) => item.key)).toEqual([
+      "conclusion",
+      "evidence",
+      "disagreement",
+      "next",
+    ]);
+    expect(sections?.[1].body).toContain("本轮没有产出");
+    expect(sections?.[3].body).toBe("重新向前端开发者派发同一问题。");
+  });
+
   it("drops empty sections instead of rendering blank blocks", () => {
     const text = ["**结论**", "上线", "**依据**", "", "**分歧**", "无"].join("\n");
     const sections = parseTeamVerdict(text);
