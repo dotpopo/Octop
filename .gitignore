@@ -130,3 +130,6 @@ scripts/lh_image_install_octop_tencentos.sh
 
 # Bombadil local auth token
 dashboard/bombadil/token.txt
+
+# Build output moved aside before rebuild
+src/octop/.dashboard-prev/
