@@ -19,7 +19,8 @@
     "preview": "vite preview",
     "preview:prod": "vite preview --mode production",
     "preview:test": "vite preview --mode test",
-    "test:ui": "bombadil browser test --headless --time-limit 60s --output-path .bombadil/last ${BOMBADIL_ORIGIN:-http://127.0.0.1:8089} bombadil/specification.ts"
+    "test:ui": "bombadil browser test --headless --time-limit 60s --output-path .bombadil/last ${BOMBADIL_ORIGIN:-http://127.0.0.1:8089} bombadil/specification.ts",
+    "build:clean": "node scripts/reset-dashboard-out.mjs && npm run build"
   },
   "dependencies": {
     "@aiden0z/pptx-renderer": "^1.2.4",
