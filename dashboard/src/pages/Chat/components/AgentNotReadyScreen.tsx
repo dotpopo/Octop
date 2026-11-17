@@ -16,6 +16,8 @@ interface AgentNotReadyScreenProps {
   loading?: boolean;
   /** Whether this user may open the model settings themselves. */
   canConfigureModels?: boolean;
+  /** The route names an expert this account cannot see. */
+  unavailable?: boolean;
 }
 
 export default function AgentNotReadyScreen({
@@ -23,6 +25,7 @@ export default function AgentNotReadyScreen({
   noAgents = false,
   loading = false,
   canConfigureModels = true,
+  unavailable = false,
 }: AgentNotReadyScreenProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -31,6 +34,23 @@ export default function AgentNotReadyScreen({
     return (
       <div className={styles.agentNotReady}>
         <Spin />
+      </div>
+    );
+  }
+
+  if (unavailable) {
+    return (
+      <div className={styles.agentNotReady}>
+        <Result
+          status="warning"
+          title={t("chat.unavailableExpertTitle")}
+          subTitle={t("chat.unavailableExpertHint")}
+          extra={
+            <Button type="primary" onClick={() => navigate("/experts")}>
+              {t("chat.backToMyExperts")}
+            </Button>
+          }
+        />
       </div>
     );
   }

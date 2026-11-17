@@ -245,6 +245,13 @@ function ChatPageInner() {
     : t("chat.agentProfile.open");
   const ProfileIcon = isTeamChat ? Users : GraduationCap;
   const noAgents = !agentsLoading && agents.length === 0;
+  // A shared link can name an expert that belongs to another account. Saying
+  // "pick an expert" hides the reason; say the expert is not visible here.
+  const routeAgentMissing =
+    Boolean(routeAgentId) &&
+    !agentsLoading &&
+    agents.length > 0 &&
+    !agents.some((agent) => agent.agent_id === routeAgentId);
 
   // Sidebar only lists "enabled" experts (harness running). Stopped / failed
   // experts are hidden so the nav stays focused on agents that can actually
@@ -1666,12 +1673,13 @@ function ChatPageInner() {
               />
             )}
             <div className={styles.chatContent}>
-              {!agentChatReady || noAgents ? (
+              {!agentChatReady || noAgents || routeAgentMissing ? (
                 <AgentNotReadyScreen
                   agent={activeAgent}
                   noAgents={noAgents}
                   loading={agentsLoading}
                   canConfigureModels={canConfigureModels}
+                  unavailable={routeAgentMissing}
                 />
               ) : showWelcome && modelsReady && availableModels.length === 0 ? (
                 <ModelConfigEmpty canConfigure={canConfigureModels} />
