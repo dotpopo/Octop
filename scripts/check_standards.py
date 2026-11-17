@@ -219,6 +219,26 @@ def check_doc_archaeology() -> None:
                 fail(f"{rel}:{number}: history-style wording: {line.strip()[:80]}")
 
 
+AUTONOMY_BREACH = re.compile(
+    r"(停下汇报|停下等待|请示|等待确认|等用户确认"
+    r"|pause for approval|wait for approval|wait for confirmation|stop and report)"
+)
+
+
+def check_autonomy_wording() -> None:
+    """A rule that hands control back mid-task is how a run stalls."""
+    targets = [ROOT / "AGENTS.md", ROOT / "CODING_STANDARDS.md"]
+    targets += sorted((ROOT / "docs/agent-notes").glob("*.md"))
+    targets += sorted((ROOT / "docs/experts").glob("*.md"))
+    for path in targets:
+        if not path.exists():
+            continue
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if AUTONOMY_BREACH.search(line):
+                rel = path.relative_to(ROOT).as_posix()
+                fail(f"{rel}:{number}: hands control back mid-task: {line.strip()[:70]}")
+
+
 def main() -> int:
     check_manifests()
     check_team_templates()
@@ -227,6 +247,7 @@ def main() -> int:
     check_docs()
     check_comment_archaeology()
     check_doc_archaeology()
+    check_autonomy_wording()
     if failures:
         print(f"check-standards: {len(failures)} problem(s)")
         for item in failures:

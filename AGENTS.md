@@ -137,7 +137,7 @@ Git hooks run `make all` plus a dashboard build on every commit. Do not bypass t
 3. **Build the smallest unit.** One seam, one commit, one check.
 4. **Run the bar.** `make all`, or the target's commands directly when the shell has no make. Read the output, not the status code.
 5. **Commit the sequence.** Failing check first, fix on top, where practical. Each commit lands on its own.
-6. **Report once.** Evidence in the commit and the test output. No per-task report. Speak mid-run only when a destructive choice or a missing credential stops you.
+6. **Keep running.** A milestone is not a stopping point. Finish the unit, commit it, take the next open item from the task list, repeat. The run ends when the list is empty and the checks are green. Evidence lives in the commit and the test output, so a report is a by-product, never a stage. Stop early only for irreversible destruction or a credential you do not hold.
 
 ### Branching
 

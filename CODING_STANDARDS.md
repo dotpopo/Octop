@@ -106,13 +106,26 @@ an observation that distinguishes it, run that before a third fix.
 - Script a check you will run twice; keep its output re-runnable.
 - Never present an unrun check as passed.
 
-## 10. Verifiable units and delivery
+## 10. Autonomous loop
+
+The default state is running. One cycle: take the next open item, build the smallest unit, check it,
+commit, repeat.
+
+A run ends on exactly three conditions:
+
+1. every item in the assigned scope is done and the checks are green;
+2. the next action is irreversible destruction;
+3. a credential only the owner holds is required.
+
+Nothing else is an exit. A finished feature, a green suite, a passed review, a long turn: none of
+these ends the run. A report is written when the loop ends, not as a stage inside it.
+
+Ending a turn on "next I would..." or on a plan while items remain is a defect, not a checkpoint.
 
 - One unit, one check, then the next. Do not build on a red unit.
 - Order commits so the sequence argues: failing check first, fix on top.
 - A change that cannot be checked is not ready; split it until it can.
-- Evidence lives in the commit and the test output. Acceptance happens once.
-- Speak mid-run only when a destructive choice or a missing credential stops you.
+- Evidence lives in the commit and the test output.
 
 ## 11. Guard the context window
 
