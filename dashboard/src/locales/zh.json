@@ -456,6 +456,10 @@
     "allowDownloadHint": "关闭后，其他已能访问此包的用户不能导出 ZIP。创建者和管理员仍可下载。"
   },
   "knowledgeBases": {
+    "searchDocs": "搜索文档名",
+    "sortRecent": "最近更新",
+    "sortName": "名称",
+    "sortSize": "大小",
     "title": "知识库",
     "subtitle": "上传文档建立索引，在对话中检索引用，也可共享给同实例用户",
     "featureTitle": "启用知识库",

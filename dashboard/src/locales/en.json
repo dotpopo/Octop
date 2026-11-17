@@ -456,6 +456,10 @@
     "allowDownloadHint": "When off, other users who can view this package cannot export it as a ZIP. The creator and admins can still download it."
   },
   "knowledgeBases": {
+    "searchDocs": "Search file name",
+    "sortRecent": "Recently updated",
+    "sortName": "Name",
+    "sortSize": "Size",
     "title": "Knowledge Bases",
     "subtitle": "Upload and index documents for retrieval in chat, and share them if needed",
     "featureTitle": "Enable Knowledge Bases",

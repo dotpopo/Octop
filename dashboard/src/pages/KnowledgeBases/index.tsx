@@ -319,6 +319,8 @@ export default function KnowledgeBasesPage() {
   const selectedIdRef = useRef<string | null>(null);
   selectedIdRef.current = selected?.id ?? null;
   const [documents, setDocuments] = useState<KnowledgeDocument[]>([]);
+  const [docQuery, setDocQuery] = useState("");
+  const [docSort, setDocSort] = useState<"recent" | "name" | "size">("recent");
   const [currentFolder, setCurrentFolder] = useState("");
   const [docTreeExpanded, setDocTreeExpanded] = useState<string[]>([
     KNOWLEDGE_DOC_TREE_ROOT,
@@ -797,17 +799,35 @@ export default function KnowledgeBasesPage() {
     fileCount,
     documentCap,
   );
-  const folderEntries = documents
-    .filter((document) =>
-      isDirectKnowledgeChild(document.path || document.filename, currentFolder),
-    )
-    .sort((a, b) => {
-      const dirDelta = Number(Boolean(b.is_dir)) - Number(Boolean(a.is_dir));
-      if (dirDelta !== 0) return dirDelta;
-      return knowledgeBasename(a.path || a.filename).localeCompare(
-        knowledgeBasename(b.path || b.filename),
-      );
-    });
+  const folderEntries = useMemo(() => {
+    const query = docQuery.trim().toLowerCase();
+    return documents
+      .filter((document) =>
+        isDirectKnowledgeChild(document.path || document.filename, currentFolder),
+      )
+      .filter((document) => {
+        if (!query) return true;
+        const name = (document.filename || document.path || "").toLowerCase();
+        return name.includes(query);
+      })
+      .sort((a, b) => {
+        const dirDelta = Number(Boolean(b.is_dir)) - Number(Boolean(a.is_dir));
+        if (dirDelta !== 0) return dirDelta;
+        if (docSort === "name") {
+          return knowledgeBasename(a.path || a.filename).localeCompare(
+            knowledgeBasename(b.path || b.filename),
+            "zh-Hans-CN",
+          );
+        }
+        if (docSort === "size") {
+          return (b.byte_size || 0) - (a.byte_size || 0);
+        }
+        return (
+          (b.updated_at || b.created_at || 0) -
+          (a.updated_at || a.created_at || 0)
+        );
+      });
+  }, [documents, currentFolder, docQuery, docSort]);
   const folderCrumbs = knowledgeBreadcrumb(
     currentFolder,
     selected?.name || t("knowledgeBases.documents"),
@@ -3021,6 +3041,35 @@ export default function KnowledgeBasesPage() {
                             count: documentCap ?? limits.max_docs_per_kb,
                           })}
                         />
+                      ) : null}
+                      {documents.length > 0 ? (
+                        <div className={styles.docToolbar}>
+                          <Input
+                            allowClear
+                            size="small"
+                            prefix={<Search size={14} />}
+                            placeholder={t("knowledgeBases.searchDocs")}
+                            value={docQuery}
+                            onChange={(event) => setDocQuery(event.target.value)}
+                            className={styles.docSearch}
+                          />
+                          <Select
+                            size="small"
+                            value={docSort}
+                            onChange={(value) =>
+                              setDocSort(value as "recent" | "name" | "size")
+                            }
+                            className={styles.docSort}
+                            options={[
+                              {
+                                value: "recent",
+                                label: t("knowledgeBases.sortRecent"),
+                              },
+                              { value: "name", label: t("knowledgeBases.sortName") },
+                              { value: "size", label: t("knowledgeBases.sortSize") },
+                            ]}
+                          />
+                        </div>
                       ) : null}
                       {folderEntries.length === 0 ? (
                         !currentFolder && documents.length === 0 ? (
