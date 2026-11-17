@@ -407,7 +407,9 @@ export function useChatComposerResources(
         if (!capability.usable) {
           if (pendingId) consumePendingAttachKnowledgeBaseId();
           knowledgeCatalogRef.current = null;
-          setChatKnowledgeBases(undefined);
+          // Keep the picker reachable: a hidden entry reads as a missing
+          // feature, while an empty list can say what to enable.
+          setChatKnowledgeBases([]);
           setSelectedKnowledgeBaseIds([]);
           return;
         }

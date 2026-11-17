@@ -1837,7 +1837,7 @@
     "composerMore": "More tools",
     "knowledgePicker": "Knowledge bases",
     "knowledgePickerSearch": "Search knowledge bases",
-    "knowledgePickerEmpty": "No knowledge bases available",
+    "knowledgePickerEmpty": "No knowledge base to pick. Enable one on the Knowledge page.",
     "manageKnowledgeBases": "Manage knowledge bases",
     "skillPicker": "Skills",
     "skillPickerSearch": "Search skills",
