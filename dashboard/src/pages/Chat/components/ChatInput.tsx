@@ -887,7 +887,11 @@ const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(
               onSteer={onSteerQueued}
             />
           )}
-          <ChatRosterChips threadId={threadId} experts={availableExperts} />
+          <ChatRosterChips
+            threadId={threadId}
+            agentId={agentId}
+            experts={availableExperts}
+          />
           <ChatInputPreviewBar
             attachments={attachments}
             uploading={uploading}

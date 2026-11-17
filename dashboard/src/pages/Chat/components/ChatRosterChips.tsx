@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Popover, Tooltip } from "antd";
 import { Pin, Plus, Users, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -8,12 +9,14 @@ import {
   threadMembersApi,
   type ThreadMember,
 } from "../../../api/modules/threadMembers";
+import { octopThreadsApi } from "../../../api/modules/octopThreads";
 import ExpertAgentAvatar, { type ChatAgentOption } from "./ExpertAgentAvatar";
 import TeamSummonDialog from "./TeamSummonDialog";
 import styles from "../index.module.less";
 
 interface ChatRosterChipsProps {
   threadId?: string | null;
+  agentId?: string | null;
   experts?: ChatAgentOption[];
 }
 
@@ -26,9 +29,11 @@ interface ChatRosterChipsProps {
  */
 export default function ChatRosterChips({
   threadId,
+  agentId,
   experts = [],
 }: ChatRosterChipsProps) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const [members, setMembers] = useState<ThreadMember[]>([]);
   const [max, setMax] = useState(10);
   const [open, setOpen] = useState(false);
@@ -101,10 +106,17 @@ export default function ChatRosterChips({
   );
 
   const confirmSelection = async () => {
-    if (!threadId || selected.length === 0) return;
+    if (selected.length === 0) return;
+    if (!threadId && !agentId) return;
     setConfirming(true);
     try {
-      const result = await threadMembersApi.summonBatch(threadId, selected);
+      // A fresh conversation has no thread yet, so create one first; the
+      // roster is stored per thread and cannot exist before it.
+      const created = threadId
+        ? null
+        : await octopThreadsApi.create(agentId!, { rebind: false });
+      const targetThreadId = threadId ?? created!.thread_id;
+      const result = await threadMembersApi.summonBatch(targetThreadId, selected);
       mergeIncoming([...result.added, ...result.skipped]);
       if (result.failed.length) {
         const names = result.failed.map(
@@ -114,6 +126,9 @@ export default function ChatRosterChips({
       }
       setSelected([]);
       setOpen(false);
+      if (!threadId && created) {
+        navigate(`/chat/${agentId}/${created.thread_id}`);
+      }
     } catch {
       message.error(t("chat.roster.summonFailed"));
     } finally {
@@ -153,7 +168,7 @@ export default function ChatRosterChips({
     }
   };
 
-  if (!threadId || experts.length === 0) return null;
+  if (experts.length === 0) return null;
 
   const capReached = members.length + selected.length >= max;
   const picker = (
