@@ -7,7 +7,7 @@ import { publicUrl } from "./utils/publicUrl";
  *   - Register `/sw.js` with workbox `skipWaiting: false` (vite.config).
  *   - Never auto `location.reload()` on `controllerchange` — that pattern
  *     caused full-page refresh loops (especially WebKit). Updates apply only
- *     when the user clicks the banner → `applyUpdate()`.
+ *     when the caller decides to apply it → `applyUpdate()`.
  *
  * Dev:
  *   - Drop any leftover production worker (it caches assets and fights HMR).
@@ -51,7 +51,7 @@ async function unregisterAllServiceWorkers(): Promise<void> {
 
 /**
  * Apply a waiting Service Worker update and reload once.
- * Only called from explicit UI actions (PwaUpdatePrompt).
+ * Only called from explicit actions, never from a page prompt.
  */
 export async function applyUpdate(): Promise<void> {
   if (applyingUpdate) return;

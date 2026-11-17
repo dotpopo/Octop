@@ -7884,29 +7884,6 @@
     "notePrivateTo": "private to {{username}}",
     "notePrivate": "private"
   },
-  "pwa": {
-    "updateReady": "A new version is ready",
-    "updateNow": "Update now",
-    "later": "Later",
-    "addToHomeScreen": "Add to Home Screen",
-    "close": "Close",
-    "installAsAppDesc": "Install Octop as an app for one-tap access anytime.",
-    "iosStep1Prefix": "Tap the",
-    "iosStep1Suffix": "Share button in the bottom toolbar",
-    "iosStep2": "Scroll down and tap \"Add to Home Screen\"",
-    "iosStep3": "Tap \"Add\" in the top-right corner to finish installing",
-    "installDesktopApp": "Install as desktop app",
-    "desktopGuideDesc": "One-click install is not ready in this browser yet. Follow the steps below, or refresh the page and use the install button in the header.",
-    "desktopStep1Prefix": "Look for the",
-    "desktopStep1Suffix": "install icon on the right of the address bar and click it",
-    "desktopStep2": "Or open the browser menu and choose \"{{action}} Octop\"",
-    "desktopStep3": "After confirming, launch it any time from your desktop or dock",
-    "desktopHint": "Browsers only offer installation over HTTPS; if you access Octop via a LAN IP, HTTPS is required.",
-    "menuActionApply": "Install",
-    "menuActionInstall": "Install",
-    "installApp": "Install app",
-    "install": "Install"
-  },
   "browser": {
     "recordReplay": {
       "replay": "Replay last browser recording",
