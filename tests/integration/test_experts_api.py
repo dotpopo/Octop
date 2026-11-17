@@ -181,7 +181,14 @@ async def test_create_agent_from_expert_rejects_unsafe_override_path(env: Any) -
     assert created.status_code == 400, created.text
 
 
-async def test_create_agent_from_expert_duplicate_name_409(env: Any) -> None:
+async def test_create_agent_from_expert_is_idempotent_by_name(env: Any) -> None:
+    """Summoning the same expert twice must not fail on name uniqueness.
+
+    Without an explicit ``agent_id`` this endpoint means "make sure this expert
+    is ready": the roster flow calls it once per member, and the cloud panel
+    calls it silently, so a second call returns the existing agent instead of a
+    409 the caller has no way to act on.
+    """
     c, _srv, auth = env
     first = await c.post(
         "/api/agents/from-expert/default",
@@ -195,8 +202,10 @@ async def test_create_agent_from_expert_duplicate_name_409(env: Any) -> None:
         headers=auth,
         json={"name": "same-name-bot"},
     )
-    assert second.status_code == 409, second.text
-    assert second.json()["error"]["code"] == "AGENT_NAME_TAKEN"
+    assert second.status_code == 201, second.text
+    body = second.json()
+    assert body["reused"] is True
+    assert body["agent_id"] == first.json()["agent_id"]
 
 
 async def test_create_agent_from_unknown_expert_404(env: Any) -> None:

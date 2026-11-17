@@ -35,6 +35,7 @@ are updating `catalog.json` in the same change.
 | Kind | Name | 名称 | Category | Auth | MCP mode |
 |------|------|------|----------|------|----------|
 | `octop-kb` | Octop Knowledge Base | Octop 知识库 | knowledge | custom_fields | gateway |
+| `expert-forge` | Expert Forge | 专家锻造台 | productivity | custom_fields | gateway |
 | `tencent-docs` | Tencent Docs | 腾讯文档 | office | personal_token | remote |
 | `tencent-ima` | Tencent IMA | 腾讯 IMA | knowledge | api_key | gateway |
 | `tencent-meeting` | Tencent Meeting | 腾讯会议 | office | personal_token | remote |
@@ -65,7 +66,6 @@ are updating `catalog.json` in the same change.
 | `ragflow` | ragflow | ragflow | knowledge | custom_fields | gateway |
 | `weknora` | WeKnora | WeKnora | knowledge | custom_fields | gateway |
 | `dify` | Dify | Dify | self_hosted | custom_fields | remote |
-| `expert-forge` | Expert Forge | 专家锻造台 | productivity | custom_fields | gateway |
 
 ## MCP modes / MCP 模式
 
