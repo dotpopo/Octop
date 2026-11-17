@@ -251,3 +251,31 @@ def _split_ack(body: str) -> list[str]:
         else:
             return [remaining]
     return parts
+
+VERDICT_SECTIONS = ("结论", "依据", "分歧", "下一步")
+
+
+def build_verdict_prompt(*, task: str, members: list[tuple[str, str]]) -> str:
+    """The lead's instruction for one team answer.
+
+    One call, several viewpoints, one verdict. Members are named so the
+    evidence section can say who raised what; they are not asked to speak in
+    turn, because assembling five replies is the reader's work.
+    """
+    text = (task or "").strip()
+    if not text:
+        raise RoundError("ROUND_TASK_EMPTY")
+    if not members:
+        raise RoundError("ROUND_NEEDS_SPEAKERS")
+    roster = "\n".join(f"- {name}：{duty}" for name, duty in members)
+    sections = " / ".join(VERDICT_SECTIONS)
+    return (
+        f"本轮是团队会诊。成员：\n{roster}\n\n"
+        "要求：\n"
+        "1. 以每位成员的专业视角审查这件事，只输出一条结论，不要逐位复述。\n"
+        f"2. 结构固定为 {sections}，四段都要有内容。\n"
+        "3. 「依据」要写明是哪位成员提出的，指到具体判断，不写空话。\n"
+        "4. 「分歧」写未达成一致的点与各自理由；没有分歧就写「无」。\n"
+        "5. 「下一步」给一个可立即执行的动作。\n\n"
+        f"任务：{text}"
+    )

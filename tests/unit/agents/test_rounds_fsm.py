@@ -25,6 +25,7 @@ from octop.infra.agents.teams.rounds import (
     RoundError,
     abort,
     attach_summary,
+    build_verdict_prompt,
     close,
     finish,
     looks_idle,
@@ -294,3 +295,31 @@ def test_sequences_keep_the_invariants() -> None:
                 if round.status in {ROUND_CLOSED, ROUND_SUMMARIZED}:
                     assert all(item.status in {DONE, SKIPPED, LATE} for item in round.speakers)
     assert runs > 2000
+
+
+def test_verdict_prompt_names_every_member_and_the_sections() -> None:
+    prompt = build_verdict_prompt(
+        task="给落地页写一版文案",
+        members=[("内容创作者", "文案与信息层次"), ("前端开发者", "页面实现")],
+    )
+    assert "内容创作者：文案与信息层次" in prompt
+    assert "前端开发者：页面实现" in prompt
+    for section in ("结论", "依据", "分歧", "下一步"):
+        assert section in prompt
+    assert "给落地页写一版文案" in prompt
+    assert "不要逐位复述" in prompt
+
+
+@pytest.mark.parametrize(
+    ("task", "members", "code"),
+    [
+        ("", [("a", "b")], "ROUND_TASK_EMPTY"),
+        ("做点什么", [], "ROUND_NEEDS_SPEAKERS"),
+    ],
+)
+def test_verdict_prompt_refuses_an_incomplete_call(
+    task: str, members: list[tuple[str, str]], code: str
+) -> None:
+    with pytest.raises(RoundError) as exc:
+        build_verdict_prompt(task=task, members=members)
+    assert exc.value.code == code
