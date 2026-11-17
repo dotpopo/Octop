@@ -52,6 +52,18 @@ def test_the_prompt_carries_every_answer_and_the_fixed_sections() -> None:
     assert "评审这份架构" in prompt
 
 
+def test_the_prompt_can_answer_the_users_own_question() -> None:
+    """The stored task is the host's paraphrase for one member; the verdict
+    should be about what the user asked."""
+    book = VerdictBook()
+    _dispatch(book, "arch", task="从架构角度说说该先补什么")
+    book.note_answer(ROOM, "arch", "先补鉴权")
+    prompt = book.build_prompt(ROOM, task="这个登录页上线前最该补什么？")
+    assert prompt is not None
+    assert "这个登录页上线前最该补什么？" in prompt
+    assert "从架构角度说说该先补什么" not in prompt
+
+
 def test_a_prompt_is_only_built_once() -> None:
     book = VerdictBook()
     _dispatch(book, "arch")

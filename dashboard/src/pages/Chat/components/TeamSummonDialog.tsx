@@ -723,7 +723,13 @@ export default function TeamSummonDialog({
           </div>
           {saved.length ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-              <div style={{ color: "var(--fn-text-tertiary)", fontSize: 12 }}>
+              <div
+                style={{
+                  color: "var(--fn-text-secondary)",
+                  fontSize: 12,
+                  fontWeight: 500,
+                }}
+              >
                 {t("chat.roster.teamMyTemplates")}
               </div>
               <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>

@@ -1386,7 +1386,9 @@
       "create": "Create from this role",
       "personaHint": "Persona is prefilled and editable",
       "loadFailed": "Could not load the role library",
-      "created": "Created \"{{name}}\" from the library"
+      "created": "Created \"{{name}}\" from the library",
+      "loadMore": "Load more ({{count}} left)",
+      "openCreated": "Created · open"
     }
   },
   "subagents": {
@@ -2263,7 +2265,9 @@
       "title": "Team verdict",
       "from": "{{count}} experts",
       "collapse": "Collapse",
-      "expand": "Expand"
+      "expand": "Expand",
+      "copy": "Copy verdict",
+      "copied": "Copied"
     }
   },
   "tools": {

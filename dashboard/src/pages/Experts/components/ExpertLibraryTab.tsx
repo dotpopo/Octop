@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button, Input, Select, Spin, Tag } from "antd";
-import { Search, Sparkles } from "lucide-react";
+import { CheckCircle2, Search, Sparkles } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { useNavigate } from "react-router-dom";
 
 import { message } from "@/utils/antdMessage";
 import {
@@ -9,11 +10,13 @@ import {
   type LibraryDepartment,
   type LibraryEntry,
 } from "../../../api/modules/expertLibrary";
+import { useAgent } from "../../../context/AgentContext";
 import { pickLocale } from "../../../utils/localizedText";
 import { apiErrorMessage } from "../../../utils/apiError";
 import styles from "../index.module.less";
 
 const PAGE_SIZE = 24;
+const TEMPLATE_PREFIX = "library:";
 
 interface ExpertLibraryTabProps {
   lang: "zh" | "en";
@@ -29,6 +32,8 @@ interface ExpertLibraryTabProps {
  */
 export default function ExpertLibraryTab({ lang, onCreate }: ExpertLibraryTabProps) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
+  const { agents } = useAgent();
   const [query, setQuery] = useState("");
   const [needle, setNeedle] = useState("");
   const [department, setDepartment] = useState("");
@@ -38,6 +43,27 @@ export default function ExpertLibraryTab({ lang, onCreate }: ExpertLibraryTabPro
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const requestId = useRef(0);
+  // Read copy through a ref so ``load`` keeps a stable identity: an effect that
+  // re-runs on every render would refetch the page in a loop.
+  const tRef = useRef(t);
+  tRef.current = t;
+
+  /**
+   * Roles already turned into agents, keyed by entry id.
+   *
+   * A library row is not installed by default, so the list has to say which
+   * ones are already sitting in 我的专家 — otherwise the only way to find out is
+   * to create a duplicate and trip over the name.
+   */
+  const created = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const agent of agents) {
+      const template = (agent.template_name || "").trim();
+      if (!template.startsWith(TEMPLATE_PREFIX)) continue;
+      map.set(template.slice(TEMPLATE_PREFIX.length), agent.agent_id);
+    }
+    return map;
+  }, [agents]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setNeedle(query.trim()), 250);
@@ -68,7 +94,9 @@ export default function ExpertLibraryTab({ lang, onCreate }: ExpertLibraryTabPro
         setItems((prev) => (offset === 0 ? page.items : [...prev, ...page.items]));
       } catch (err: unknown) {
         if (ticket === requestId.current) {
-          message.error(apiErrorMessage(err, t("experts.library.loadFailed"), t));
+          message.error(
+            apiErrorMessage(err, tRef.current("experts.library.loadFailed"), tRef.current),
+          );
         }
       } finally {
         if (ticket === requestId.current) {
@@ -77,7 +105,7 @@ export default function ExpertLibraryTab({ lang, onCreate }: ExpertLibraryTabPro
         }
       }
     },
-    [department, needle, t],
+    [department, needle],
   );
 
   useEffect(() => {
@@ -180,8 +208,18 @@ export default function ExpertLibraryTab({ lang, onCreate }: ExpertLibraryTabPro
                   {pickLocale(entry.summary, lang)}
                 </div>
               </div>
-              <Button size="small" icon={<Sparkles size={12} />} onClick={() => onCreate(entry)}>
-                {t("experts.library.create")}
+              <Button
+                size="small"
+                icon={created.has(entry.entry_id) ? <CheckCircle2 size={12} /> : <Sparkles size={12} />}
+                onClick={() =>
+                  created.has(entry.entry_id)
+                    ? navigate(`/chat/${created.get(entry.entry_id)}`)
+                    : onCreate(entry)
+                }
+              >
+                {created.has(entry.entry_id)
+                  ? t("experts.library.openCreated")
+                  : t("experts.library.create")}
               </Button>
             </div>
           ))}
@@ -192,7 +230,7 @@ export default function ExpertLibraryTab({ lang, onCreate }: ExpertLibraryTabPro
               onClick={() => void load(items.length)}
               style={{ alignSelf: "center" }}
             >
-              {t("experts.library.total", { total: total - items.length })}
+              {t("experts.library.loadMore", { count: total - items.length })}
             </Button>
           ) : null}
         </div>

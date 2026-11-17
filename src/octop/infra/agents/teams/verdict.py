@@ -136,8 +136,13 @@ class VerdictBook:
         round_ = self._live(room)
         return round_ is not None and round_.complete()
 
-    def build_prompt(self, room: str) -> str | None:
-        """Pop the round and return the host instruction, or None if incomplete."""
+    def build_prompt(self, room: str, *, task: str | None = None) -> str | None:
+        """Pop the round and return the host instruction, or None if incomplete.
+
+        ``task`` overrides the recorded assignment. The round stores whatever
+        the host wrote for its first member — a paraphrase — while the verdict
+        should answer the question the user actually asked.
+        """
         round_ = self._live(room)
         if round_ is None or not round_.complete():
             return None
@@ -149,9 +154,12 @@ class VerdictBook:
         return (
             f"本轮是团队会诊，成员已经各自给出答案：{names}。\n\n"
             f"要求：\n{verdict_requirements()}\n"
-            "6. 只能使用下面的答案，不要补充没出现过的结论。\n\n"
+            "6. 只能使用下面的答案，不要补充没出现过的结论。\n"
+            "7. 某位成员没有产出或失败时，在「依据」里写明缺了谁；仍然要用已有的"
+            "信息回答用户的问题——「无法形成结论」只有在一位成员都没给出可用判断时"
+            "才是诚实的答案。\n\n"
             f"成员答案：\n\n{evidence}\n\n"
-            f"任务：{round_.task or '（见上面的问题）'}"
+            f"任务：{(task or '').strip() or round_.task or '（见上面的问题）'}"
         )
 
     def drop(self, room: str) -> None:

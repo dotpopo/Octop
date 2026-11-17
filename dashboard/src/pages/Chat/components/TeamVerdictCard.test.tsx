@@ -1,5 +1,8 @@
-import { describe, expect, it } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+
+const copyText = vi.hoisted(() => vi.fn().mockResolvedValue(true));
+vi.mock("../../../utils/copyText", () => ({ copyText: (...args: unknown[]) => copyText(...args) }));
 
 import TeamVerdictCard from "./TeamVerdictCard";
 
@@ -19,6 +22,16 @@ describe("TeamVerdictCard", () => {
     }
     expect(screen.getByText("安全：订单详情缺少 owner 校验")).toBeTruthy();
     expect(screen.getByText("架构：权限判断散在三处")).toBeTruthy();
+  });
+
+  it("copies the verdict as plain labelled sections", async () => {
+    render(<TeamVerdictCard sections={SECTIONS} />);
+    fireEvent.click(screen.getByRole("button", { name: /chat\.verdict\.copy/ }));
+    await waitFor(() => expect(copyText).toHaveBeenCalledTimes(1));
+    const copied = copyText.mock.calls[0][0] as string;
+    expect(copied).toContain("结论：先补越权校验再上线。");
+    expect(copied).toContain("下一步：补一条越权回归用例");
+    expect(screen.getByText("chat.verdict.copied")).toBeTruthy();
   });
 
   it("collapses to the conclusion alone", () => {

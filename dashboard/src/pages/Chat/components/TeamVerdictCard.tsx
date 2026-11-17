@@ -1,7 +1,8 @@
 import { Fragment, useState, type ReactNode } from "react";
-import { ChevronDown, ChevronUp, Users } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, Copy, Users } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import { copyText } from "../../../utils/copyText";
 import type { VerdictSection } from "../utils/teamVerdict";
 
 interface TeamVerdictCardProps {
@@ -56,7 +57,16 @@ function renderBody(body: string): ReactNode {
 export default function TeamVerdictCard({ sections, speakerCount }: TeamVerdictCardProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(true);
+  const [copied, setCopied] = useState(false);
   const [conclusion, ...rest] = sections;
+
+  const copyVerdict = async () => {
+    const plain = sections.map((section) => `${section.title}：${section.body}`).join("\n\n");
+    if (await copyText(plain)) {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    }
+  };
 
   return (
     <div
@@ -102,7 +112,30 @@ export default function TeamVerdictCard({ sections, speakerCount }: TeamVerdictC
             {open ? t("chat.verdict.collapse") : t("chat.verdict.expand")}
             {open ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
           </button>
-        ) : null}
+        ) : (
+          <span style={{ marginLeft: "auto" }} />
+        )}
+        <button
+          type="button"
+          onClick={() => void copyVerdict()}
+          title={t("chat.verdict.copy")}
+          aria-label={t("chat.verdict.copy")}
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 3,
+            padding: "1px 4px",
+            border: "none",
+            borderRadius: 4,
+            background: "transparent",
+            color: "var(--fn-text-tertiary)",
+            fontSize: 11,
+            cursor: "pointer",
+          }}
+        >
+          {copied ? <Check size={11} /> : <Copy size={11} />}
+          {copied ? t("chat.verdict.copied") : null}
+        </button>
       </div>
       {conclusion ? (
         <div

@@ -738,7 +738,17 @@ class TeamManager:
         host_id = round_.host_id or self._room_agent_id(room)
         if not host_id:
             return
-        prompt = self._verdict.build_prompt(room)
+        # The host may still be working the round (about to dispatch the next
+        # member). Give it room to do that; if it dispatches, the round is no
+        # longer complete and the verdict waits for the new answer.
+        if self._host_turn_busy(host_id, room):
+            await self._wait_host_dispatch_idle(host_id, room)
+            if not self._verdict.ready(room):
+                return
+        prompt = self._verdict.build_prompt(
+            room,
+            task=self._last_projected_user_text(room),
+        )
         if not prompt:
             return
         req = build_one_shot_request(
@@ -2273,7 +2283,11 @@ def _patch_inbox_wrapup(
             return await _fallback(msg, result_text, error_text)
         if callable(is_team) and not is_team(host_id):
             return await _fallback(msg, result_text, error_text)
-        answer = (result_text or error_text or "").strip()
+        answer = (result_text or "").strip()
+        if not answer and error_text:
+            # Keep the reason: a verdict that says "nobody said anything" is
+            # useless next to one that says the member failed and why.
+            answer = f"（该成员本轮失败：{error_text.strip()[:160]}）"
         if hold_member is not None and hold_member(
             room,
             str(getattr(msg, "target_agent_id", "") or ""),

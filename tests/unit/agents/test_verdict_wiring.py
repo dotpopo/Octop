@@ -124,6 +124,25 @@ async def test_the_last_answer_completes_the_round() -> None:
 
 
 @pytest.mark.asyncio
+async def test_a_failed_member_is_recorded_with_its_reason() -> None:
+    book = VerdictBook()
+    _dispatch(book, "member-a")
+    inbox = _Inbox()
+    recorded: list[tuple[str, str, str]] = []
+    streamed: list[dict[str, Any]] = []
+    _install(inbox, book, streamed, recorded)
+
+    await inbox._synthesize_reply(_Msg(), None, "RuntimeError: model timeout")
+
+    assert recorded == [(ROOM, "member-a", "（该成员本轮失败：RuntimeError: model timeout）")]
+    prompt = book.build_prompt(ROOM)
+    assert prompt is not None
+    # The verdict is told what is missing instead of being left to guess.
+    assert "RuntimeError: model timeout" in prompt
+    assert "仍然要用已有的" in prompt
+
+
+@pytest.mark.asyncio
 async def test_an_untracked_room_still_gets_a_wrap_up() -> None:
     inbox = _Inbox()
     recorded: list[tuple[str, str, str]] = []

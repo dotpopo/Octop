@@ -953,6 +953,16 @@ async def create_agent_from_library(
         body.backend,
         policy_repo=server.services.user_policy_repo,
     )
+    # A library role is still an agent: everything the drawer offers (skill
+    # packages, knowledge bases, visibility) has to arrive, or the user picks
+    # something and silently does not get it.
+    package_ids = (
+        registry.validate_skill_package_ids(body.skill_package_ids)
+        if body.skill_package_ids is not None
+        else None
+    )
+    if package_ids:
+        registry.assert_backend_supports_skill_packages(body.backend)
     kb_ids, servers = _validated_session_defaults(
         registry,
         user.id,
@@ -994,9 +1004,14 @@ async def create_agent_from_library(
         agent_id=body.agent_id,
         color=body.color,
         welcome_message=body.welcome_message,
+        skill_package_ids=package_ids,
         knowledge_base_ids=kb_ids,
         mcp_servers=servers,
     )
+    if body.visibility is not None:
+        from octop.infra.users.groups import GroupAccess  # noqa: PLC0415
+
+        GroupAccess(server.services.repos).validate_visibility(body.visibility, body.group_ids)
     patch, copies, report = _composer_apply(body, user=user, server=server)
     seeded = ComposerWorkspacePatch(
         file_overrides=(
@@ -1016,6 +1031,14 @@ async def create_agent_from_library(
             quick_prompts=_quick_prompts_from_body(body),
         ),
     )
+    if body.visibility is not None:
+        row = await apply_agent_audience(
+            server,
+            row.agent_id,
+            visibility=body.visibility,
+            group_ids=body.group_ids,
+            shared=None,
+        )
     return {
         **_library_agent_payload(
             row,

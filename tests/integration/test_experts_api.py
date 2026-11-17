@@ -624,3 +624,73 @@ async def test_from_expert_workspace_dir_follows_storage_root(env: Any) -> None:
     assert patched.status_code == 200, patched.text
     again = (await c.get(f"/api/agents/{agent_id}", headers=auth)).json()
     assert again["config"]["workspace_dir"] == str(picked)
+
+
+async def test_library_search_returns_a_ranked_page(env: Any) -> None:
+    c, _srv, auth = env
+    r = await c.get("/api/experts/library", headers=auth, params={"q": "前端", "limit": 3})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["total"] >= 1
+    assert len(body["items"]) <= 3
+    assert body["items"][0]["entry_id"].startswith("engineering/")
+    assert body["items"][0]["label"]["zh"]
+
+
+async def test_library_search_misses_cleanly(env: Any) -> None:
+    c, _srv, auth = env
+    r = await c.get("/api/experts/library", headers=auth, params={"q": "量子退火炒菜"})
+    assert r.status_code == 200, r.text
+    assert r.json()["items"] == []
+    assert r.json()["total"] == 0
+
+
+async def test_library_departments_carry_counts(env: Any) -> None:
+    c, _srv, auth = env
+    r = await c.get("/api/experts/library/departments", headers=auth)
+    assert r.status_code == 200, r.text
+    rows = {row["key"]: row["total"] for row in r.json()["departments"]}
+    assert rows.get("engineering", 0) > 10
+
+
+async def test_library_detail_carries_the_persona(env: Any) -> None:
+    c, _srv, auth = env
+    r = await c.get("/api/experts/library/engineering/engineering-frontend-developer", headers=auth)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["entry_id"] == "engineering/engineering-frontend-developer"
+    files = {item["name"]: item["content"] for item in body["file_contents"]}
+    assert "前端开发者" in files["SOUL.md"]
+    assert body["body"].startswith("#")
+
+
+async def test_create_agent_from_library_is_idempotent(env: Any) -> None:
+    c, _srv, auth = env
+    first = await c.post(
+        "/api/agents/from-library/engineering/engineering-frontend-developer",
+        headers=auth,
+        json={"name": "library-frontend"},
+    )
+    assert first.status_code == 201, first.text
+    assert first.json()["expert_id"] == (
+        "library:engineering/engineering-frontend-developer"
+    )
+
+    second = await c.post(
+        "/api/agents/from-library/engineering/engineering-frontend-developer",
+        headers=auth,
+        json={"name": "library-frontend"},
+    )
+    assert second.status_code == 201, second.text
+    assert second.json()["reused"] is True
+    assert second.json()["agent_id"] == first.json()["agent_id"]
+
+
+async def test_create_agent_from_unknown_library_entry_404(env: Any) -> None:
+    c, _srv, auth = env
+    r = await c.post(
+        "/api/agents/from-library/engineering/no-such-role",
+        headers=auth,
+        json={"name": "ghost"},
+    )
+    assert r.status_code == 404, r.text

@@ -1386,7 +1386,9 @@
       "create": "用这位创建",
       "personaHint": "人格已预填，可继续修改",
       "loadFailed": "专家库加载失败",
-      "created": "已从专家库创建「{{name}}」"
+      "created": "已从专家库创建「{{name}}」",
+      "loadMore": "加载更多（还有 {{count}} 位）",
+      "openCreated": "已创建 · 打开"
     }
   },
   "subagents": {
@@ -2263,7 +2265,9 @@
       "title": "团队结论",
       "from": "{{count}} 位专家",
       "collapse": "收起",
-      "expand": "展开"
+      "expand": "展开",
+      "copy": "复制结论",
+      "copied": "已复制"
     }
   },
   "tools": {
