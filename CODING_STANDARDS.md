@@ -35,6 +35,9 @@ Test: is this data crossing a boundary right now? If not, the validation is redu
 - TypeScript: no `any` in new code; `unknown` plus a parse function at the edge.
 - `Literal` or enum over bare `str` for a closed set.
 - A fallible function returns a typed failure, not `None` plus a log line.
+- One value, one meaning. A `null` that stands for both "not chosen" and "not allowed" is two
+  states: split it, and let the message name the cause the reader can act on. Rewording a
+  merged state hides the defect.
 
 ## 4. Idempotent operations
 
