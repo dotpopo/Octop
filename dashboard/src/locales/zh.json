@@ -283,7 +283,8 @@
     "KNOWLEDGE_RERANK_NOT_READY": "所选的重排序模型不可用，请选择已启用且提供重排序模型的供应商。",
     "KNOWLEDGE_MOVE_BUSY": "其中有文档正在建立索引，完成后再移动到其他知识库。",
     "BACKEND_TYPE_NOT_ALLOWED": "该账号不能使用这些后端类型：{{types}}。",
-    "APP_CONFIG_INVALID": "配置无效：{{detail}}。"
+    "APP_CONFIG_INVALID": "配置无效：{{detail}}。",
+    "TEAM_DRAFT_INVALID": "团队模板不可用：至少两位专家、最多六位，名称不能为空"
   },
   "nav": {
     "chat": "对话",
@@ -1375,6 +1376,17 @@
       "loadFailed": "无法加载 ACP Runner",
       "templateFailed": "默认提示词加载失败，创建时仍会写入内置内容",
       "createFailed": "创建托管专家失败"
+    },
+    "library": {
+      "tab": "专家库",
+      "searchPlaceholder": "搜角色，如「定价」「安全审计」",
+      "allDepartments": "全部部门",
+      "total": "共 {{total}} 位",
+      "empty": "没有匹配的角色，换个说法试试",
+      "create": "用这位创建",
+      "personaHint": "人格已预填，可继续修改",
+      "loadFailed": "专家库加载失败",
+      "created": "已从专家库创建「{{name}}」"
     }
   },
   "subagents": {
@@ -1512,7 +1524,19 @@
       "unpin": "取消置顶",
       "pinFailed": "置顶失败",
       "full": "最多 {{max}} 位",
-      "allSummoned": "当前专家都在会话里了"
+      "allSummoned": "当前专家都在会话里了",
+      "teamMoveUp": "上移",
+      "teamMoveDown": "下移",
+      "teamRefining": "模型正在细化…",
+      "teamMyTemplates": "我的模板",
+      "teamSaveAs": "存为模板",
+      "teamSaveName": "给模板起个名",
+      "teamSaveConfirm": "保存",
+      "teamSaveCancel": "取消",
+      "teamSaved": "已保存「{{name}}」",
+      "teamSaveFailed": "保存模板失败",
+      "teamDeleteTemplate": "删除模板",
+      "teamDeleteFailed": "删除模板失败"
     },
     "goal": {
       "phaseActive": "进行中",
@@ -1852,9 +1876,9 @@
     "knowledgePicker": "知识库",
     "knowledgePickerSearch": "搜索知识库",
     "knowledgePickerEmpty": "暂无可选知识库，先到「知识库」页面启用",
-"unavailableExpertTitle": "这个专家不在当前账号下",
-"unavailableExpertHint": "它可能属于其他账号，或已被移除。",
-"backToMyExperts": "回到我的专家",
+    "unavailableExpertTitle": "这个专家不在当前账号下",
+    "unavailableExpertHint": "它可能属于其他账号，或已被移除。",
+    "backToMyExperts": "回到我的专家",
     "manageKnowledgeBases": "管理知识库",
     "skillPicker": "技能",
     "skillPickerSearch": "搜索技能",
@@ -2234,7 +2258,13 @@
     "openSidePanel": "展开侧栏",
     "closeSidePanel": "收起侧栏",
     "fileChangePending": "进行中",
-    "fileChangeMore": "还有 {{count}} 个"
+    "fileChangeMore": "还有 {{count}} 个",
+    "verdict": {
+      "title": "团队结论",
+      "from": "{{count}} 位专家",
+      "collapse": "收起",
+      "expand": "展开"
+    }
   },
   "tools": {
     "unknown": "未知工具",

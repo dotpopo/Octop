@@ -24,6 +24,7 @@ import { Input, Tabs, Segmented, Tooltip } from "antd";
 import { message } from "@/utils/antdMessage";
 
 import {
+  BookOpen,
   Cable,
   Cloudy,
   GraduationCap,
@@ -62,6 +63,8 @@ import type { TeamRecord } from "../../api/modules/teams";
 import { TeamCard } from "./components/TeamCard";
 import AgentExpertsTable from "./components/AgentExpertsTable";
 import ExpertMarketTab from "./components/ExpertMarketTab";
+import ExpertLibraryTab from "./components/ExpertLibraryTab";
+import type { LibraryEntry } from "../../api/modules/expertLibrary";
 import { OctopEmptyMascot } from "../../components/EmptyState";
 import { isOwnedExpert, ownedExperts } from "../../utils/sharedExpert";
 import {
@@ -73,10 +76,11 @@ import { apiErrorMessage } from "../../utils/apiError";
 import { navAllowed } from "../../utils/permissions";
 import styles from "./index.module.less";
 
-type TabKey = "my" | "teams" | "market";
+type TabKey = "my" | "teams" | "market" | "library";
 
 function tabFromQuery(raw: string | null): TabKey | null {
-  if (raw === "library" || raw === "market") return "market";
+  if (raw === "library") return "library";
+  if (raw === "market") return "market";
   if (raw === "managed") return "my";
   if (raw === "my" || raw === "teams") return raw;
   return null;
@@ -776,6 +780,16 @@ export default function ExpertsPage() {
     visibleTeamAgents,
   ]);
 
+  const libraryContent = useMemo(
+    () => (
+      <ExpertLibraryTab
+        lang={lang}
+        onCreate={(entry: LibraryEntry) => setCreateSource({ kind: "library", expert: entry })}
+      />
+    ),
+    [lang],
+  );
+
   const marketContent = useMemo(
     () => (
       <ExpertMarketTab
@@ -831,6 +845,13 @@ export default function ExpertsPage() {
               <TabLabel icon={Store}>{t("experts.expertMarket")}</TabLabel>
             ),
             children: marketContent,
+          },
+          {
+            key: "library",
+            label: (
+              <TabLabel icon={BookOpen}>{t("experts.library.tab")}</TabLabel>
+            ),
+            children: libraryContent,
           },
         ]}
       />

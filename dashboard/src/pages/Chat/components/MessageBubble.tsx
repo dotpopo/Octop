@@ -45,6 +45,8 @@ import {
 import { GoalCommandChip } from "./GoalCommandRail";
 import { isGoalInternalPrompt, parseGoalReceiptText } from "./goalCopy";
 import { MessageFileCard } from "./MessageFileCard";
+import TeamVerdictCard from "./TeamVerdictCard";
+import { parseTeamVerdict } from "../utils/teamVerdict";
 import AskQuestionCard from "./AskQuestionCard";
 import {
   ConnectorAuthAction,
@@ -699,6 +701,12 @@ function MessageBubble({
     () => prepareSpeechText(textContent),
     [textContent],
   );
+  // A host wrap-up that carries the four verdict sections is the room's single
+  // answer; everything else stays a normal bubble.
+  const verdictSections = useMemo(
+    () => (message.teamWrapup ? parseTeamVerdict(textContent) : null),
+    [message.teamWrapup, textContent],
+  );
 
   // System replies to /goal are delivered as a structured frame and shown in
   // the floating progress window. They must never appear as a bubble inside
@@ -1095,7 +1103,9 @@ function MessageBubble({
                     agentId={agentId}
                   />
                 )}
-                {textContent && (
+                {textContent && verdictSections ? (
+                  <TeamVerdictCard sections={verdictSections} />
+                ) : textContent ? (
                   <Markdown
                     content={textContent}
                     isStreaming={isStreaming}
@@ -1103,7 +1113,7 @@ function MessageBubble({
                     shellCommandDisabled={shellCommandDisabled}
                     shellCommandDisabledTitle={shellCommandDisabledTitle}
                   />
-                )}
+                ) : null}
               </div>
             )}
           </>

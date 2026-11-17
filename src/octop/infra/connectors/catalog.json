@@ -979,6 +979,43 @@
         }
       ],
       "remote_transport": "streamable_http"
+    },
+    {
+      "kind": "expert-forge",
+      "name": {
+        "en": "Expert Forge",
+        "zh": "专家锻造台"
+      },
+      "description": {
+        "en": "Let an expert search the 300+ role library and create a new expert mid-conversation",
+        "zh": "让专家在对话里检索 300+ 角色库，并直接为用户新建专家"
+      },
+      "auth_kind": "custom_fields",
+      "doc_url": "https://github.com/TencentCloud/Octop",
+      "icon": "expert-forge",
+      "color": "#7c3aed",
+      "phase": "available",
+      "mcp_mode": "gateway",
+      "category": "productivity",
+      "auth_hint": {
+        "en": "No credentials needed. Leave it empty, or set a user ID to create experts on that user's behalf.",
+        "zh": "无需凭据，留空即可。如需固定身份，可填写用户 ID。"
+      },
+      "credential_fields": [
+        {
+          "key": "user_id",
+          "label": {
+            "en": "Operator user ID",
+            "zh": "操作身份（用户 ID）"
+          },
+          "required": false,
+          "placeholder": "1",
+          "help": {
+            "en": "Leave empty to act as admin. New experts are owned by this user.",
+            "zh": "留空默认使用管理员账号。新建的专家归这个用户所有。"
+          }
+        }
+      ]
     }
   ]
 }

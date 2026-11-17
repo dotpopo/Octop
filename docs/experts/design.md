@@ -532,6 +532,20 @@ L2 从现有团衍生 → 另存为 / 加一个角色 / 换主理人（增量修
 
 **当前形态**：一次会诊调用。主理人拿到成员名单与职责，一次生成四段结论（`build_verdict_prompt`）。
 
+跑起来之后，这条不变式靠 `teams/verdict.py` 的 `VerdictBook` 维持：
+
+| 环节 | 行为 |
+|---|---|
+| 派活 | 主理人每派一位成员，`note_dispatch` 把成员加进本轮（同一成员重复派活只算一次） |
+| 收答案 | 成员回复先按原路进房间（成员自己的气泡保留），`note_answer` 只记录；**不再**逐位触发主理人复述 |
+| 触发结论 | 所有被派活的成员都答完，且房间静默 `QUIET_SECONDS = 6s`（主理人可能接着派下一位，太早出结论会截断） |
+| 出结论 | `build_prompt` 一次性交给主理人：四段结构 + 每位成员原文，落成一条 `team_wrapup` 消息 |
+| 失效 | 15 分钟内没答完的轮次直接作废，不拿半队答案凑结论 |
+
+`roundtable`（旁听）不走这条路：成员逐条说话，不生成结论。
+
+前端按结构而不是按标记认结论卡：`team_wrapup` 消息若能解析出「结论 / 依据 / 分歧 / 下一步」至少两段（含结论），渲染成卡片（`TeamVerdictCard`）；解析不出就照常当正文。普通 wrap-up 里顺口提一句"结论"不会被误判成卡片。
+
 #### 4.8.7 M7 成本知情
 
 设备态：`unseen` → `acknowledged`（localStorage，按 `userId:teamType` 键）
@@ -766,8 +780,57 @@ class TeamTemplate:
 
 
 
-## 6. 任务拆解（修订版）
+### 5.8 专家库检索与在线创建（v3.1）
 
+导入成包只解决"有 300 多位角色"，不解决"我怎么找到合适的那一位"。整库包进 `library/` 会让启动扫描 300 个目录、每个都要一份 workspace，成本与收益不成比例。做法是**只索引、不安装**：
+
+**`033_expert_library.sql` / `.pg.sql`** —— 一位角色一行
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `entry_id` | TEXT PK | `部门/slug`，如 `engineering/engineering-frontend-developer` |
+| `department_key` / `department_zh` / `department_en` | TEXT | 部门三件套，用于筛选与展示 |
+| `label_zh` / `label_en` / `summary_zh` / `summary_en` | TEXT | 列表卡与详情用；upstream 只有中文时 `en` 回填中文 |
+| `search_text` | TEXT | 预拼的小写检索串（名称 + 简介 + 部门 + slug），避免每次查询拼字符串 |
+| `body` | TEXT | 人格正文；建专家时作为 `SOUL.md` 写入工作区 |
+| `emoji` | TEXT | 列表头像兜底 |
+| `updated_at` | INTEGER | |
+
+- 索引 `idx_expert_library_department(department_key)`；共 317 位、24 个部门。
+- **数据来源**：`scripts/build_expert_library.py` 从 `agency-agents-zh` 生成 `library_index.json`（含 digest）。服务启动时 `seed_library` 比对 digest，变了才整批 upsert，没变只读一个 key。
+- **排序在 Python 里做**：全表几百行，`LIKE` 无法给中文排序；评分梯队固定为「完全等于 label/slug -> label 包含 -> 简介包含 -> 部门命中 -> 字符全含」，每个 token 都得命中，命中不到就是空页 + 真实总数（页面显示"0 of 317"而不是"没结果"）。
+- `examples/` 不索引：那里是工作流说明，不是角色。
+
+**API**
+
+| 方法/路径 | 说明 |
+|---|---|
+| `GET /api/experts/library?q=&department=&limit=&offset=` | 分页检索，`limit` 上限 100 |
+| `GET /api/experts/library/departments` | 部门 + 计数，用于筛选器 |
+| `GET /api/experts/library/{entry_id:path}` | 详情，形状对齐内置专家（`file_contents` / `welcome_message` / `quick_prompts`），创建抽屉直接复用 |
+| `POST /api/agents/from-library/{entry_id:path}` | 建专家：人格写 `SOUL.md`、身份卡写 `IDENTITY.md`；`template_name` 记为 `library:<entry_id>`，列表能标"已创建" |
+
+**`034_user_team_template.sql`** —— 我的模板（用户自己的编队）
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `template_id` | TEXT PK | `utpl_<ulid>` |
+| `user_id` | INTEGER | 归属 |
+| `name` | TEXT | 同名即覆盖（同一个人不会需要两个同名团） |
+| `reason` | TEXT | 一句话适用场景 |
+| `roles_json` | TEXT | 有序角色数组，`handoff_to` 一起存 |
+| `created_at` / `updated_at` | INTEGER | 列表按更新时间倒序 |
+
+- 上限 30 个/人；最少 2 位、最多 6 位；保存时逐个 slug 校验存在于 catalog（否则等到召唤才炸）。
+- 内置模板仍是代码常量：它们随产品发版，不该混进用户数据。
+
+**组队延迟**：`POST /api/teams/compose/stream`（SSE）先推规则草稿（毫秒级），模型结果到了再推 `refined`。前端在用户没动过草稿时才替换，动过就保留用户的手改；同一 (agent, 文案) 的模型结果缓存 10 分钟。
+
+**专家锻造台（`expert-forge` 连接器）**：网关适配器，三个工具 `search_experts` / `get_expert` / `create_expert`，让任何专家在对话里检索角色库并直接为用户建专家。凭据留空即可——适配器从本机 `secrets` 表铸一个短期 token 走 loopback HTTP，跟用户在界面上点一遍走的是同一套鉴权。见 `docs/connectors.md`。
+
+---
+
+## 6. 任务拆解（修订版）
 | Task | 名称 | 内容 | 依赖 | 验证要点（内部用，不是汇报触发点） |
 |---|---|---|---|---|
 | **T-000** | **护栏先行** | ①`scripts/smoke_chat.py`（WS 发一条消息，120s 内收到助手回复与 turn 结束帧）；②`tests/unit/agents/test_harness_bridge_arity.py`（`inspect.signature` 校验补丁适配器只转发已声明参数）；③`tests/unit/agents/test_skill_dir_parity.py`（同一 spec，`package_skill_dirs` 与 `configured_skill_dirs` 结论一致；`virtual_mode` 不挂宿主目录） | — | 三条命令真实跑通并留输出；此后每次改动前后都跑 |

@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import json
 import logging
-from typing import Any, cast
+import time
+from typing import Any, AsyncIterator, cast
 
 from fastapi import APIRouter, Depends
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from octop.api.common.agent import assert_agent_owner
@@ -24,6 +27,10 @@ from octop.infra.agents.teams.composer import (
     compose_ai,
 )
 from octop.infra.agents.teams.templates import TEMPLATES
+from octop.infra.db.repos.user_team_template import (
+    DraftInvalid,
+    UserTeamTemplateRepo,
+)
 from octop.infra.errors import ErrorCode, OctopError
 
 logger = logging.getLogger(__name__)
@@ -195,6 +202,88 @@ async def compose_team(
     return compose(body.text, catalog)
 
 
+_COMPOSE_CACHE_TTL_S = 600.0
+_COMPOSE_CACHE_MAX = 64
+_compose_cache: dict[tuple[str, str], tuple[float, dict[str, Any]]] = {}
+
+
+def _cache_key(agent_id: str, text: str) -> tuple[str, str]:
+    return (agent_id, " ".join((text or "").split()).lower())
+
+
+def _cache_get(agent_id: str, text: str) -> dict[str, Any] | None:
+    entry = _compose_cache.get(_cache_key(agent_id, text))
+    if entry is None:
+        return None
+    stamp, draft = entry
+    if time.time() - stamp > _COMPOSE_CACHE_TTL_S:
+        _compose_cache.pop(_cache_key(agent_id, text), None)
+        return None
+    return draft
+
+
+def _cache_put(agent_id: str, text: str, draft: dict[str, Any]) -> None:
+    if len(_compose_cache) >= _COMPOSE_CACHE_MAX:
+        oldest = min(_compose_cache, key=lambda key: _compose_cache[key][0])
+        _compose_cache.pop(oldest, None)
+    _compose_cache[_cache_key(agent_id, text)] = (time.time(), draft)
+
+
+def _sse(event: str, payload: dict[str, Any]) -> str:
+    return f"event: {event}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n"
+
+
+async def _compose_frames(body: ComposeBody, server: Any) -> AsyncIterator[str]:
+    """Rules first, model second.
+
+    The keyword draft arrives in milliseconds, so the card is usable while the
+    lead's model is still thinking. When the refined draft lands it replaces
+    the placeholder — the caller only swaps if the user has not edited it.
+    """
+    catalog = server.expert_catalog
+    if catalog is None:
+        yield _sse("error", {"message": "expert catalog unavailable"})
+        return
+    draft = compose(body.text, catalog)
+    yield _sse("draft", draft)
+    if not body.agent_id:
+        yield _sse("done", {})
+        return
+    cached = _cache_get(body.agent_id, body.text)
+    if cached is not None:
+        yield _sse("refined", cached)
+        yield _sse("done", {})
+        return
+    try:
+        llm = _chat_model(server, body.agent_id)
+        if llm is None:
+            raise ComposeUnavailable("lead has no default model")
+        refined = await compose_ai(body.text, catalog, llm)
+    except ComposeUnavailable:
+        yield _sse("done", {"refined": False, "reason": "model unavailable"})
+        return
+    except Exception:
+        logger.warning("ai compose failed during stream", exc_info=True)
+        yield _sse("done", {"refined": False, "reason": "model failed"})
+        return
+    _cache_put(body.agent_id, body.text, refined)
+    yield _sse("refined", refined)
+    yield _sse("done", {"refined": True})
+
+
+@router.post("/teams/compose/stream", summary="Suggest a team, rules first then model")
+async def compose_team_stream(
+    body: ComposeBody,
+    user: Any = Depends(current_user),
+    server: Any = Depends(get_server),
+) -> StreamingResponse:
+    return StreamingResponse(
+        _compose_frames(body, server),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+    )
+
+
 @router.get("/teams/templates", summary="List ready-made team templates")
 async def list_team_templates(
     user: Any = Depends(current_user),
@@ -202,6 +291,77 @@ async def list_team_templates(
     """Template cards for the zero-decision path. Summoning one calls the
     ordinary team create endpoint; no new entity type is introduced."""
     return {"templates": [template.to_api() for template in TEMPLATES]}
+
+
+class DraftRoleBody(BaseModel):
+    slug: str = Field(min_length=1, max_length=64)
+    label: str = Field(default="", max_length=40)
+    duty: str = Field(default="", max_length=80)
+    handoff: str = Field(default="", max_length=80)
+    why: str = Field(default="", max_length=120)
+    handoff_to: str = Field(default="", max_length=64)
+
+
+class SaveDraftBody(BaseModel):
+    name: str = Field(min_length=1, max_length=40)
+    reason: str = Field(default="", max_length=160)
+    roles: list[DraftRoleBody] = Field(min_length=2, max_length=6)
+
+
+def _draft_repo(server: Any) -> UserTeamTemplateRepo:
+    return UserTeamTemplateRepo(server.services.db)
+
+
+@router.get("/teams/my-templates", summary="List my saved team drafts")
+async def list_my_team_templates(
+    user: Any = Depends(current_user),
+    server: Any = Depends(get_server),
+) -> dict[str, Any]:
+    return {"templates": [draft.to_api() for draft in _draft_repo(server).list_for_user(user.id)]}
+
+
+@router.post("/teams/my-templates", status_code=201, summary="Save a team draft")
+async def save_my_team_template(
+    body: SaveDraftBody,
+    user: Any = Depends(current_user),
+    server: Any = Depends(get_server),
+) -> dict[str, Any]:
+    """Saving the same name twice replaces the earlier draft.
+
+    Roles are validated against the catalog first: a saved template pointing at
+    an id that does not exist would only fail later, at summon time, when the
+    user has already forgotten which draft it came from.
+    """
+    catalog = server.expert_catalog
+    if catalog is None:
+        raise OctopError(ErrorCode.INTERNAL_ERROR, "expert catalog unavailable")
+    known = {summary.id for summary in catalog.list_summaries()}
+    unknown = [role.slug for role in body.roles if role.slug not in known]
+    if unknown:
+        raise OctopError(
+            ErrorCode.TEAM_DRAFT_INVALID,
+            f"unknown expert ids: {', '.join(sorted(set(unknown)))}",
+        )
+    try:
+        saved = _draft_repo(server).save(
+            user.id,
+            name=body.name,
+            reason=body.reason,
+            roles=[role.model_dump() for role in body.roles],
+        )
+    except DraftInvalid as exc:
+        raise OctopError(ErrorCode.TEAM_DRAFT_INVALID, str(exc)) from exc
+    return saved.to_api()
+
+
+@router.delete("/teams/my-templates/{template_id}", status_code=204, summary="Delete a saved draft")
+async def delete_my_team_template(
+    template_id: str,
+    user: Any = Depends(current_user),
+    server: Any = Depends(get_server),
+) -> None:
+    if not _draft_repo(server).delete(user.id, template_id):
+        raise OctopError(ErrorCode.NOT_FOUND, f"team draft {template_id!r} not found")
 
 
 @router.get("/teams/{team_id}", summary="Get an expert team")

@@ -1,0 +1,251 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+
+const h = vi.hoisted(() => {
+  const templates = [
+    {
+      id: "arch-review",
+      label: { zh: "技术方案评审", en: "Architecture review" },
+      scene: "定架构",
+      leader_slug: "software-architect",
+      member_slugs: ["software-architect", "frontend-developer", "security-engineer"],
+      handoffs: [
+        { from: "software-architect", to: "frontend-developer", artifact: "边界" },
+        { from: "frontend-developer", to: "security-engineer", artifact: "攻击面" },
+      ],
+      cost_tier: "2",
+      source: "test",
+    },
+    {
+      id: "leader-only",
+      label: { zh: "只有主理人", en: "Leader only" },
+      scene: "s",
+      leader_slug: "software-architect",
+      member_slugs: ["frontend-developer", "security-engineer"],
+      handoffs: [],
+      cost_tier: "1",
+      source: "test",
+    },
+  ];
+  const labels = [
+    { id: "software-architect", label: { zh: "架构师" } },
+    { id: "frontend-developer", label: { zh: "前端" } },
+    { id: "security-engineer", label: { zh: "安全" } },
+  ];
+  return {
+    templates,
+    labels,
+    saveTemplate: vi.fn(),
+    listMine: vi.fn(() => Promise.resolve({ templates: [] })),
+    removeTemplate: vi.fn(),
+    summonBatch: vi.fn(),
+  };
+});
+
+vi.mock("../../../api/modules/teamTemplates", () => ({
+  teamTemplatesApi: {
+    list: () => Promise.resolve({ templates: h.templates }),
+    compose: vi.fn(),
+    composeStream: vi.fn(),
+  },
+  myTeamTemplatesApi: {
+    list: () => h.listMine(),
+    save: (...args: unknown[]) => h.saveTemplate(...args),
+    remove: (...args: unknown[]) => h.removeTemplate(...args),
+  },
+  expertLabelsApi: {
+    list: () => Promise.resolve(h.labels),
+  },
+  expertAgentApi: {
+    ensure: vi.fn(),
+  },
+}));
+
+vi.mock("../../../api/modules/threadMembers", () => ({
+  threadMembersApi: {
+    summonBatch: (...args: unknown[]) => h.summonBatch(...args),
+  },
+}));
+
+vi.mock("react-i18next", () => ({
+  // The global setup mock returns the key; these assertions are about copy the
+  // user reads, so resolve the handful of strings this dialog uses.
+  useTranslation: () => ({
+    t: (key: string, options?: Record<string, unknown>) => {
+      const copy: Record<string, string> = {
+        "chat.roster.teamLeader": "主理人",
+        "chat.roster.teamSaveAs": "存为模板",
+        "chat.roster.teamSaveName": "给模板起个名",
+        "chat.roster.teamSaveConfirm": "保存",
+        "chat.roster.teamSaveCancel": "取消",
+        "chat.roster.teamMyTemplates": "我的模板",
+        "chat.roster.teamMoveUp": "上移",
+        "chat.roster.teamMoveDown": "下移",
+        "chat.roster.teamCost": "{{count}} 位专家",
+        "chat.roster.teamSaved": "已保存「{{name}}」",
+        "chat.roster.teamMakeLeader": "设为主理人",
+        "chat.roster.teamAdd": "加人",
+        "chat.roster.teamBack": "返回",
+        "chat.roster.teamConfirm": "确认",
+        "chat.roster.teamTitle": "组队",
+        "chat.roster.teamComposePlaceholder": "说一句",
+        "chat.roster.teamComposeBtn": "组队",
+      };
+      const template = copy[key] ?? key;
+      if (!options) return template;
+      return template.replace(/\{\{(\w+)\}\}/g, (match, name: string) =>
+        name in options ? String(options[name]) : match,
+      );
+    },
+    i18n: { language: "zh" },
+  }),
+}));
+
+import TeamSummonDialog from "./TeamSummonDialog";
+
+function roleOrder(): string[] {
+  return Array.from(document.querySelectorAll("[data-role-slug]")).map(
+    (node) => node.getAttribute("data-role-slug") ?? "",
+  );
+}
+
+async function openDraft() {
+  render(
+    <TeamSummonDialog
+      open
+      threadId="thr_1"
+      agentId="agt_host"
+      onClose={() => {}}
+      onSummoned={() => {}}
+    />,
+  );
+  const card = await screen.findByText("技术方案评审");
+  await act(async () => {
+    fireEvent.click(card);
+  });
+  await waitFor(() => {
+    expect(roleOrder()).toEqual(["software-architect", "frontend-developer", "security-engineer"]);
+  });
+}
+
+describe("TeamSummonDialog", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    h.listMine.mockResolvedValue({ templates: [] });
+    h.saveTemplate.mockResolvedValue({
+      template_id: "utpl_1",
+      name: "我的评审团",
+      reason: "定架构",
+      roles: [],
+      size: 3,
+      created_at: 1,
+      updated_at: 1,
+    });
+  });
+
+  it("moves a role down without touching the leader", async () => {
+    await openDraft();
+    const buttons = document.querySelectorAll('[data-role-slug="software-architect"] [data-action="move-down"]');
+    expect(buttons).toHaveLength(1);
+    await act(async () => {
+      fireEvent.click(buttons[0]);
+    });
+    expect(roleOrder()).toEqual(["frontend-developer", "software-architect", "security-engineer"]);
+    // Reordering is about speaking order, not about who leads.
+    expect(screen.getAllByText("主理人").length).toBeGreaterThan(0);
+  });
+
+  it("puts a leader who is not in the member list into the draft", async () => {
+    render(
+      <TeamSummonDialog
+        open
+        threadId="thr_1"
+        agentId="agt_host"
+        onClose={() => {}}
+        onSummoned={() => {}}
+      />,
+    );
+    const card = await screen.findByText("只有主理人");
+    await act(async () => {
+      fireEvent.click(card);
+    });
+    await waitFor(() => {
+      expect(roleOrder()).toEqual([
+        "software-architect",
+        "frontend-developer",
+        "security-engineer",
+      ]);
+    });
+    expect(screen.getAllByText("主理人").length).toBeGreaterThan(0);
+  });
+
+  it("keeps the first role pinned at the top", async () => {
+    await openDraft();
+    const up = document.querySelectorAll(
+      '[data-role-slug="software-architect"] [data-action="move-up"]',
+    );
+    expect((up[0] as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("saves the edited draft as a template", async () => {
+    await openDraft();
+    await act(async () => {
+      fireEvent.click(screen.getByText("存为模板"));
+    });
+    const input = screen.getByPlaceholderText("给模板起个名");
+    await act(async () => {
+      fireEvent.change(input, { target: { value: "我的评审团" } });
+    });
+    await act(async () => {
+      // antd inserts a space between two CJK glyphs ("保 存").
+      fireEvent.click(screen.getByRole("button", { name: /保\s*存/ }));
+    });
+    await waitFor(() => expect(h.saveTemplate).toHaveBeenCalledTimes(1));
+    const payload = h.saveTemplate.mock.calls[0][0] as {
+      name: string;
+      roles: { slug: string }[];
+    };
+    expect(payload.name).toBe("我的评审团");
+    expect(payload.roles.map((role) => role.slug)).toEqual([
+      "software-architect",
+      "frontend-developer",
+      "security-engineer",
+    ]);
+  });
+
+  it("lists saved templates and opens one", async () => {
+    h.listMine.mockResolvedValue({
+      templates: [
+        {
+          template_id: "utpl_9",
+          name: "季度复盘团",
+          reason: "看数据",
+          roles: [
+            { slug: "security-engineer", label: "安全", duty: "", handoff: "", why: "" },
+            { slug: "frontend-developer", label: "前端", duty: "", handoff: "", why: "" },
+          ],
+          size: 2,
+          created_at: 1,
+          updated_at: 1,
+        },
+      ],
+    });
+    render(
+      <TeamSummonDialog
+        open
+        threadId="thr_1"
+        agentId="agt_host"
+        onClose={() => {}}
+        onSummoned={() => {}}
+      />,
+    );
+    const chip = await screen.findByText("季度复盘团");
+    expect(screen.getByText("我的模板")).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(chip);
+    });
+    await waitFor(() => {
+      expect(roleOrder()).toEqual(["security-engineer", "frontend-developer"]);
+    });
+  });
+});

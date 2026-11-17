@@ -29,8 +29,11 @@ from octop.infra.agents.experts.avatar import (
     display_published_expert_icon_url,
     public_portrait_icon_url,
 )
+from octop.infra.agents.experts import library_store
 from octop.infra.agents.experts.catalog import (
     MANIFEST_FILENAME,
+    Expert,
+    ExpertSummary,
     apply_workspace_quick_prompts,
     build_create_spec_from_expert,
     discover_seed_paths,
@@ -92,6 +95,13 @@ from octop.infra.utils.locale import resolve_user_locale
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+
+LIBRARY_TEMPLATE_PREFIX = "library:"
+"""``template_name`` prefix for agents created from a library role.
+
+Keeping the prefix on the column lets the library tab answer "already created"
+without a second join, and keeps the id traceable back to ``expert_library``.
+"""
 
 
 def _validated_session_defaults(
@@ -830,6 +840,214 @@ async def list_experts(
     if catalog is None:
         return []
     return [_summary_dict(s) for s in catalog.list_summaries()]
+
+
+@router.get("/experts/library", summary="Search the bundled expert library")
+async def search_expert_library(
+    q: str = "",
+    department: str = "",
+    limit: int = 24,
+    offset: int = 0,
+    _: Any = Depends(current_user),
+    server: Any = Depends(get_server),
+) -> dict[str, Any]:
+    """Paged search over the bundled role catalogue.
+
+    Matching is substring + department, ranked by :mod:`library_store`. A query
+    that matches nothing returns an empty page and the real total, so the caller
+    can say "0 of 317" instead of guessing.
+    """
+    page_size = max(1, min(limit, 100))
+    start = max(0, offset)
+    entries, total = library_store.search(
+        server.services.db,
+        query=q,
+        department=department.strip(),
+        limit=page_size,
+        offset=start,
+    )
+    return {
+        "items": [entry.to_api() for entry in entries],
+        "total": total,
+        "limit": page_size,
+        "offset": start,
+    }
+
+
+@router.get("/experts/library/departments", summary="Library departments with counts")
+async def list_library_departments(
+    _: Any = Depends(current_user),
+    server: Any = Depends(get_server),
+) -> dict[str, Any]:
+    return {"departments": library_store.departments(server.services.db)}
+
+
+@router.get("/experts/library/{entry_id:path}", summary="Library role detail")
+async def get_library_entry(
+    entry_id: str,
+    _: Any = Depends(current_user),
+    server: Any = Depends(get_server),
+) -> dict[str, Any]:
+    """Detail shaped like a bundled expert, so the create drawer can reuse it."""
+    entry = library_store.get_entry(server.services.db, entry_id)
+    if entry is None:
+        raise OctopError(ErrorCode.NOT_FOUND, f"library entry {entry_id!r} not found")
+    label = entry["label"]
+    summary = entry["summary"]
+    assert isinstance(label, dict) and isinstance(summary, dict)  # noqa: S101
+    return {
+        **entry,
+        "file_contents": [
+            {"name": name, "content": content}
+            for name, content in library_store.persona_seed_files(entry)
+        ],
+        "welcome_message": summary,
+        "quick_prompts": [],
+    }
+
+
+@router.post("/agents/from-library/{entry_id:path}", status_code=201)
+async def create_agent_from_library(
+    entry_id: str,
+    body: FromExpertBody,
+    user: Any = Depends(current_user),
+    server: Any = Depends(get_server),
+) -> dict[str, Any]:
+    """Turn one library role into an expert agent.
+
+    Nothing is copied from a package directory: the persona body becomes
+    ``SOUL.md`` and the identity card is derived from the index row, so a role
+    the user never installed becomes a normal, editable agent.
+    """
+    entry = library_store.get_entry(server.services.db, entry_id)
+    if entry is None:
+        raise OctopError(ErrorCode.NOT_FOUND, f"library entry {entry_id!r} not found")
+    label = entry["label"]
+    summary = entry["summary"]
+    department = entry["department"]
+    assert isinstance(label, dict) and isinstance(summary, dict)  # noqa: S101
+    assert isinstance(department, dict)  # noqa: S101
+    label_zh = str(label.get("zh") or entry["slug"])
+    label_en = str(label.get("en") or label_zh)
+    template_name = f"{LIBRARY_TEMPLATE_PREFIX}{entry_id}"
+
+    registry = server.app_runtime.agent_registry if server.app_runtime else None
+    if registry is None:
+        raise OctopError(ErrorCode.INTERNAL_ERROR, "runtime not ready")
+    desired_name = (body.name or "").strip()
+    if not body.agent_id:
+        for existing_row in registry.list_agents(user.id):
+            if (existing_row.template_name or "") != template_name:
+                continue
+            if desired_name and (existing_row.name or "") != desired_name:
+                continue
+            return _library_agent_payload(
+                existing_row,
+                entry,
+                bootstrapped=registry.is_bootstrapped(existing_row.agent_id),
+                reused=True,
+            )
+
+    assert_user_backend_root_dirs(
+        user,
+        body.backend,
+        policy_repo=server.services.user_policy_repo,
+    )
+    kb_ids, servers = _validated_session_defaults(
+        registry,
+        user.id,
+        knowledge_base_ids=body.knowledge_base_ids,
+        mcp_servers=body.mcp_servers,
+    )
+    config_extra: dict[str, Any] = {}
+    if body.providers:
+        config_extra["providers"] = list(body.providers)
+    if body.backend:
+        config_extra["backend"] = body.backend
+    from octop.infra.agents.workspace.dir import apply_explicit_workspace_dir  # noqa: PLC0415
+
+    apply_explicit_workspace_dir(config_extra, body.workspace_dir)
+    apply_enable_trajectory(config_extra, body.enable_trajectory)
+    if body.conversation_mode:
+        config_extra["conversation_mode"] = body.conversation_mode
+
+    summary_card = ExpertSummary(
+        id=template_name,
+        label_zh=label_zh,
+        label_en=label_en,
+        description_zh=str(summary.get("zh") or ""),
+        description_en=str(summary.get("en") or ""),
+        icon_name="user-round",
+        color=None,
+        scene=str(department.get("zh") or ""),
+    )
+    spec = build_create_spec_from_expert(
+        expert_id=template_name,
+        expert=Expert(summary=summary_card, files=["SOUL.md"], prompt_files=["SOUL.md"]),
+        user_id=user.id,
+        name=body.name,
+        description=body.description,
+        locale="zh",
+        default_model=body.default_model,
+        config_extra=config_extra or None,
+        runtime_config=persisted_agent_settings(body, exclude_unset=True),
+        agent_id=body.agent_id,
+        color=body.color,
+        welcome_message=body.welcome_message,
+        knowledge_base_ids=kb_ids,
+        mcp_servers=servers,
+    )
+    patch, copies, report = _composer_apply(body, user=user, server=server)
+    seeded = ComposerWorkspacePatch(
+        file_overrides=(
+            *library_store.persona_seed_files(entry),
+            *patch.file_overrides,
+        ),
+        omit_files=patch.omit_files,
+        hub_skills=patch.hub_skills,
+    )
+    row = await registry.create(
+        spec,
+        defer_bootstrap=True,
+        workspace_initializer=_composer_initializer(
+            seeded,
+            copies,
+            report,
+            quick_prompts=_quick_prompts_from_body(body),
+        ),
+    )
+    return {
+        **_library_agent_payload(
+            row,
+            entry,
+            bootstrapped=registry.is_bootstrapped(row.agent_id),
+        ),
+        **report.as_api_fields(),
+    }
+
+
+def _library_agent_payload(
+    row: Any,
+    entry: dict[str, Any],
+    *,
+    bootstrapped: bool,
+    reused: bool = False,
+) -> dict[str, Any]:
+    return {
+        "id": row.id,
+        "agent_id": row.agent_id,
+        "user_id": row.user_id,
+        "name": row.name,
+        "description": row.description,
+        "default_model": row.default_model,
+        "state": row.last_state or "unknown",
+        "expert_id": f"{LIBRARY_TEMPLATE_PREFIX}{entry['entry_id']}",
+        "icon_name": row.icon_name,
+        "icon_url": row.icon_url,
+        "color": row.color,
+        "bootstrap_pending": not bootstrapped,
+        "reused": reused,
+    }
 
 
 @router.get(

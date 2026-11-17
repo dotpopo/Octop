@@ -454,6 +454,7 @@ class OctopServer:
 
         db = open_database(config, self.paths)
         run_migrations(db)
+        self._index_expert_library(db)
         self.services = build_shared_services(db=db, paths=self.paths, config=config)
         from octop.infra.auth.captcha import boot_from_services  # noqa: PLC0415
 
@@ -463,6 +464,20 @@ class OctopServer:
         self._started = True
         assert self.user_manager is not None
         self._emit_wizard_password(user_count=self.user_manager.count())
+
+    @staticmethod
+    def _index_expert_library(db: Any) -> None:
+        """Refresh the searchable library when the bundled index changed.
+
+        A failed index is not fatal: the library tab loses its entries, the rest
+        of the install keeps working, and the next boot retries.
+        """
+        from octop.infra.agents.experts.library_store import seed_library  # noqa: PLC0415
+
+        try:
+            seed_library(db)
+        except Exception:
+            logger.warning("expert library index failed", exc_info=True)
 
     async def bind_control_plane(self) -> None:
         """Open the configured control-plane DB and boot runtime (first-run wizard).
@@ -478,6 +493,7 @@ class OctopServer:
         db = open_database(config, self.paths)
         try:
             run_migrations(db)
+            self._index_expert_library(db)
         except Exception:
             db.close()
             raise

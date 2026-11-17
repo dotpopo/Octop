@@ -507,7 +507,7 @@ def validate_create_credentials(
         }
 
     if entry.auth_kind == "custom_fields":
-        if entry.kind == "octop-kb":
+        if entry.kind in {"octop-kb", "expert-forge"}:
             out = {"internal_token": new_internal_token()}
             user_id = str(credentials.get("user_id") or "").strip()
             if user_id:

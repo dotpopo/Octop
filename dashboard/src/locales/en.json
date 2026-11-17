@@ -283,7 +283,8 @@
     "KNOWLEDGE_RERANK_NOT_READY": "The selected rerank model is not available. Choose an enabled provider that offers a rerank model.",
     "KNOWLEDGE_MOVE_BUSY": "Some of these documents are still being indexed. Move them to another knowledge base once indexing finishes.",
     "BACKEND_TYPE_NOT_ALLOWED": "This account cannot use backend type {{types}}.",
-    "APP_CONFIG_INVALID": "Invalid configuration: {{detail}}."
+    "APP_CONFIG_INVALID": "Invalid configuration: {{detail}}.",
+    "TEAM_DRAFT_INVALID": "That team template is not usable: two to six experts, and a name"
   },
   "nav": {
     "chat": "Conversation",
@@ -1375,6 +1376,17 @@
       "loadFailed": "Could not load ACP runners",
       "templateFailed": "Could not load the default prompts. Built-in files are still copied on create.",
       "createFailed": "Could not create the managed expert"
+    },
+    "library": {
+      "tab": "Role library",
+      "searchPlaceholder": "Search roles, e.g. pricing or security audit",
+      "allDepartments": "All departments",
+      "total": "{{total}} roles",
+      "empty": "No role matches that. Try another word.",
+      "create": "Create from this role",
+      "personaHint": "Persona is prefilled and editable",
+      "loadFailed": "Could not load the role library",
+      "created": "Created \"{{name}}\" from the library"
     }
   },
   "subagents": {
@@ -1512,7 +1524,19 @@
       "unpin": "Unpin",
       "pinFailed": "Could not pin",
       "full": "Up to {{max}}",
-      "allSummoned": "Every expert is already here"
+      "allSummoned": "Every expert is already here",
+      "teamMoveUp": "Move up",
+      "teamMoveDown": "Move down",
+      "teamRefining": "Model is refining…",
+      "teamMyTemplates": "My templates",
+      "teamSaveAs": "Save as template",
+      "teamSaveName": "Name this template",
+      "teamSaveConfirm": "Save",
+      "teamSaveCancel": "Cancel",
+      "teamSaved": "Saved \"{{name}}\"",
+      "teamSaveFailed": "Could not save the template",
+      "teamDeleteTemplate": "Delete template",
+      "teamDeleteFailed": "Could not delete the template"
     },
     "goal": {
       "phaseActive": "ACTIVE",
@@ -1852,9 +1876,9 @@
     "knowledgePicker": "Knowledge bases",
     "knowledgePickerSearch": "Search knowledge bases",
     "knowledgePickerEmpty": "No knowledge base to pick. Enable one on the Knowledge page.",
-"unavailableExpertTitle": "This expert is not in your account",
-"unavailableExpertHint": "It may belong to another account, or it was removed.",
-"backToMyExperts": "Go to my experts",
+    "unavailableExpertTitle": "This expert is not in your account",
+    "unavailableExpertHint": "It may belong to another account, or it was removed.",
+    "backToMyExperts": "Go to my experts",
     "manageKnowledgeBases": "Manage knowledge bases",
     "skillPicker": "Skills",
     "skillPickerSearch": "Search skills",
@@ -2234,7 +2258,13 @@
     "openSidePanel": "Open side panel",
     "closeSidePanel": "Close side panel",
     "fileChangePending": "In progress",
-    "fileChangeMore": "{{count}} more"
+    "fileChangeMore": "{{count}} more",
+    "verdict": {
+      "title": "Team verdict",
+      "from": "{{count}} experts",
+      "collapse": "Collapse",
+      "expand": "Expand"
+    }
   },
   "tools": {
     "unknown": "Unknown tool",

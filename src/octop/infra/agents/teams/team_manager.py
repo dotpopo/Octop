@@ -35,6 +35,7 @@ from octop_harness.teams.util import (
 from octop.i18n import tr
 from octop.i18n.domains.stream import format_stream_error
 from octop.infra.agents.teams.service import _user_may_use_member, is_team_agent
+from octop.infra.agents.teams.verdict import QUIET_SECONDS, VerdictBook
 from octop.infra.agents.threads.artifact import artifact_path_allowed, extract_artifact_paths
 from octop.infra.db.repos.agents import AgentRow
 from octop.infra.gateway.media.tool_media import (
@@ -162,6 +163,8 @@ class TeamManager:
         self._live_member_text: dict[str, dict[str, str]] = {}
         self._live_member_turn: dict[str, str] = {}
         self._member_wall_lock = asyncio.Lock()
+        self._verdict = VerdictBook()
+        self._verdict_tasks: dict[str, asyncio.Task[None]] = {}
 
     def replace_thread_message_repo(self, repo: Any) -> None:
         self._thread_message_repo = repo
@@ -190,6 +193,12 @@ class TeamManager:
                     thread_id,
                     question=question or str(dispatch_message or ""),
                     dispatch=dispatch_message or question,
+                )
+            if call.source_thread_id:
+                self._note_verdict_dispatch(
+                    call,
+                    question or str(call.message or ""),
+                    uid,
                 )
         # Expert-to-expert sync ask_agent also uses peer:{room} so it does not
         # reuse the callee's 1:1 DM. Existing DM peer history will not follow.
@@ -326,7 +335,10 @@ class TeamManager:
         self._end_job_from_reply(event)
         room = str(event.source_thread_id or "").strip()
         try:
-            await self._publish_reply(event, room)
+            if not self._held_for_verdict(event):
+                await self._publish_reply(event, room)
+            else:
+                self._note_verdict_answer(event, room)
         finally:
             self._finish_room_turn(room)
 
@@ -653,6 +665,90 @@ class TeamManager:
         turn_id = current(room_thread_id)
         return turn_id if isinstance(turn_id, str) else ""
 
+    # -- one verdict per round ------------------------------------------------
+
+    def _note_verdict_dispatch(self, call: PeerCall, task: str, user_id: int | None) -> None:
+        room = str(call.source_thread_id or "").strip()
+        if not room or user_id is None:
+            return
+        member = str(call.to_agent_id or "")
+        self._verdict.note_dispatch(
+            room,
+            member_id=member,
+            name=self._display_name(member),
+            task=task,
+            user_id=int(user_id),
+            host_id=str(call.from_agent_id or ""),
+        )
+        # A fresh dispatch means the host is still working the round; the
+        # pending verdict (if any) would be one member short.
+        self._cancel_verdict(room)
+
+    def _note_verdict_answer(self, event: ReplyEvent, room: str) -> None:
+        if not room:
+            return
+        answer = (event.reply_text or "").strip() or (event.error_text or "").strip()
+        if self._verdict.note_answer(room, str(event.target_agent_id or ""), answer):
+            self._schedule_verdict(room)
+
+    def _held_for_verdict(self, event: ReplyEvent) -> bool:
+        """A member reply in a tracked room is never answered by the host alone.
+
+        The host's turn comes once, when the round is complete — answering each
+        member as it reports is what produced four half-conclusions.
+        """
+        metadata = event.metadata or {}
+        return bool(metadata.get("octop_team_hold")) or self._verdict.tracks(
+            str(event.source_thread_id or "")
+        )
+
+    def _cancel_verdict(self, room: str) -> None:
+        task = self._verdict_tasks.pop(room, None)
+        if task is not None and not task.done():
+            task.cancel()
+
+    def _schedule_verdict(self, room: str) -> None:
+        self._cancel_verdict(room)
+
+        async def _run() -> None:
+            try:
+                await asyncio.sleep(QUIET_SECONDS)
+                if not self._verdict.ready(room):
+                    return
+                await self._emit_verdict(room)
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logger.exception("team verdict failed room=%s", room)
+            finally:
+                self._verdict_tasks.pop(room, None)
+
+        self._verdict_tasks[room] = asyncio.create_task(_run(), name=f"team-verdict-{room}")
+
+    async def _emit_verdict(self, room: str) -> None:
+        """Ask the host for one verdict over every member answer."""
+        round_ = self._verdict.peek(room)
+        if round_ is None:
+            return
+        host_id = round_.host_id or self._room_agent_id(room)
+        if not host_id:
+            return
+        prompt = self._verdict.build_prompt(room)
+        if not prompt:
+            return
+        req = build_one_shot_request(
+            user_id=round_.user_id,
+            agent_id=host_id,
+            text=prompt,
+            source="team_verdict",
+            thread_id=room,
+            configurable={
+                "octop_memory_capture_exclude": True,
+                "peer_invoke_mode": "async",
+            },
+        )
+        await self.stream_host_followup_to_room(req, room_thread_id=room, speaker_id=host_id)
+
     async def _wait_host_dispatch_idle(self, host_id: str, room_thread_id: str) -> bool:
         """Wait until the host turn is idle.
 
@@ -816,6 +912,7 @@ class TeamManager:
             stream_peer=self.stream_peer_to_room,
             stream_host=self.stream_host_followup_to_room,
             take_prompt=self.take_peer_prompt,
+            verdict=self._verdict,
         )
 
     # -- jobs / runtime -------------------------------------------------------
@@ -2142,6 +2239,7 @@ def _patch_inbox_wrapup(
     *,
     stream_followup: Callable[..., Any] | None,
     is_team: Callable[[str], bool] | None = None,
+    verdict: VerdictBook | None = None,
 ) -> None:
     """Run async host wrap-up through the room stream, not a blocking ``call()``."""
     if inbox is None or stream_followup is None:
@@ -2170,6 +2268,15 @@ def _patch_inbox_wrapup(
             return await _fallback(msg, result_text, error_text)
         if callable(is_team) and not is_team(host_id):
             return await _fallback(msg, result_text, error_text)
+        if verdict is not None and verdict.tracks(room):
+            # One verdict is written per round; a per-member reply here would
+            # be the fourth half-conclusion the reader has to merge by hand.
+            metadata = getattr(msg, "metadata", None)
+            if not isinstance(metadata, dict):
+                metadata = {}
+                msg.metadata = metadata
+            metadata["octop_team_hold"] = True
+            return ""
         processor = getattr(inbox, "_processor", None)
         compose = getattr(processor, "compose_followup", None)
         if compose is None:
@@ -2381,6 +2488,7 @@ def wire_host_dispatch(
     stream_peer: Callable[..., Any] | None = None,
     stream_host: Callable[..., Any] | None = None,
     take_prompt: Callable[[str, str | None], tuple[str, str] | None] | None = None,
+    verdict: VerdictBook | None = None,
 ) -> None:
     """Patch harness TeamManager so async ``ask_agent`` uses inbox + room stream."""
     if harness_team is None:
@@ -2451,6 +2559,7 @@ def wire_host_dispatch(
         getattr(harness_team, "inbox", None),
         stream_followup=stream_followup,
         is_team=is_team,
+        verdict=verdict,
     )
 
     original_invoke = getattr(harness_team, "_invoke_peer", None)

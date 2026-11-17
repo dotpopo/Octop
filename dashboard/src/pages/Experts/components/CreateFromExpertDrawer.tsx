@@ -23,6 +23,10 @@ import {
   publishedExpertsApi,
   type PublishedExpert,
 } from "../../../api/modules/publishedExperts";
+import {
+  expertLibraryApi,
+  type LibraryEntry,
+} from "../../../api/modules/expertLibrary";
 import { skillPackagesApi } from "../../../api/modules/skillPackages";
 import type { SkillPackage } from "../../../api/types/skillPackage";
 import { AgentAdvancedConfigFields } from "../../../components/AgentAdvancedConfigFields";
@@ -120,7 +124,8 @@ interface ExpertDetail {
 export type CreateFromTemplateSource =
   | { kind: "builtin"; expert: ExpertSummary }
   | { kind: "published"; expert: PublishedExpert }
-  | { kind: "market"; expert: MarketExpert };
+  | { kind: "market"; expert: MarketExpert }
+  | { kind: "library"; expert: LibraryEntry };
 
 interface CreateFromExpertDrawerProps {
   open: boolean;
@@ -141,6 +146,10 @@ function sourceTitle(
     return source.expert.name;
   }
   return pickLocale(source.expert.label, lang) || source.expert.slug;
+}
+
+function libraryTitle(entry: LibraryEntry, lang: "zh" | "en"): string {
+  return pickLocale(entry.label, lang) || entry.slug;
 }
 
 function sourceDefaults(
@@ -166,6 +175,14 @@ function sourceDefaults(
       description: source.expert.description,
       color: source.expert.color ?? null,
       welcome_message: pickLocale(source.expert.welcome_message, lang),
+    };
+  }
+  if (source.kind === "library") {
+    return {
+      name: libraryTitle(source.expert, lang),
+      description: pickLocale(source.expert.summary, lang),
+      color: null,
+      welcome_message: "",
     };
   }
   return {
@@ -197,6 +214,7 @@ function warnComposerPartial(
 }
 
 function sourceQuickPrompts(source: CreateFromTemplateSource): QuickPrompt[] {
+  if (source.kind === "library") return [];
   return normalizeQuickPrompts(source.expert.quick_prompts);
 }
 
@@ -216,6 +234,9 @@ function sourceIcon(source: CreateFromTemplateSource | null): {
       iconUrl: source.expert.icon_url ?? null,
       iconName: source.expert.icon_name,
     };
+  }
+  if (source.kind === "library") {
+    return { iconUrl: null, iconName: "user-round" };
   }
   return {
     iconUrl: source.expert.icon_url ?? null,
@@ -307,6 +328,7 @@ export default function CreateFromExpertDrawer({
     if (!source) return "";
     if (source.kind === "builtin") return `builtin:${source.expert.id}`;
     if (source.kind === "published") return `published:${source.expert.id}`;
+    if (source.kind === "library") return `library:${source.expert.entry_id}`;
     return `market:${source.expert.slug}`;
   }, [source]);
   const listPrompts = useMemo(
@@ -373,7 +395,12 @@ export default function CreateFromExpertDrawer({
     const detailPath =
       source.kind === "builtin"
         ? `/experts/${encodeURIComponent(source.expert.id)}`
-        : `/experts/published/${encodeURIComponent(source.expert.id)}`;
+        : source.kind === "library"
+          ? `/experts/library/${source.expert.entry_id
+              .split("/")
+              .map(encodeURIComponent)
+              .join("/")}`
+          : `/experts/published/${encodeURIComponent(source.expert.id)}`;
     request<ExpertDetail>(detailPath)
       .then((data) => {
         if (cancelled) return;
@@ -553,6 +580,8 @@ export default function CreateFromExpertDrawer({
             body: JSON.stringify(payload),
           },
         );
+      } else if (source.kind === "library") {
+        body = await expertLibraryApi.create(source.expert.entry_id, payload);
       } else if (source.kind === "published") {
         body = await publishedExpertsApi.install(source.expert.id, payload);
       } else {

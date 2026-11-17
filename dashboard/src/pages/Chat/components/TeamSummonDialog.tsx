@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button, Input, Modal, Popover, Spin } from "antd";
+import { ArrowDown, ArrowUp, Save, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { message } from "@/utils/antdMessage";
@@ -7,10 +8,12 @@ import { threadMembersApi, type ThreadMember } from "../../../api/modules/thread
 import {
   expertAgentApi,
   expertLabelsApi,
+  myTeamTemplatesApi,
   teamTemplatesApi,
   type ComposedRole,
   type ExpertCandidate,
   type ExpertLabel,
+  type SavedTeamTemplate,
   type TeamTemplate,
 } from "../../../api/modules/teamTemplates";
 
@@ -32,10 +35,24 @@ interface Draft {
   candidates?: ExpertCandidate[];
 }
 
+function toDraftRoles(roles: ComposedRole[]): ComposedRole[] {
+  return roles.map((role) => ({
+    slug: role.slug,
+    label: role.label,
+    duty: role.duty,
+    handoff: role.handoff,
+    why: role.why,
+    handoff_to: role.handoff_to,
+  }));
+}
+
 /**
  * Summoning a team in two moves: pick a ready-made shape, or describe the job
  * and take the draft it offers. Nothing is created until the draft is
  * confirmed, and the confirmation text says how many experts will answer.
+ *
+ * Member order is the handoff order, so it is editable: the number on the left
+ * is what the team actually follows.
  */
 export default function TeamSummonDialog({
   open,
@@ -46,48 +63,71 @@ export default function TeamSummonDialog({
 }: TeamSummonDialogProps) {
   const { t } = useTranslation();
   const [templates, setTemplates] = useState<TeamTemplate[]>([]);
+  const [saved, setSaved] = useState<SavedTeamTemplate[]>([]);
   const [labels, setLabels] = useState<ExpertLabel[]>([]);
   const [loading, setLoading] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [text, setText] = useState("");
   const [composing, setComposing] = useState(false);
+  const [refining, setRefining] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState("");
+  const [savingName, setSavingName] = useState<string | null>(null);
+  const editedRef = useRef(false);
+  const composeAbort = useRef<AbortController | null>(null);
+
+  // ``t`` is read through a ref so the loader keeps a stable identity: an
+  // effect that re-runs on every render would refetch the template list in a
+  // loop.
+  const tRef = useRef(t);
+  tRef.current = t;
+
+  const loadTemplates = useCallback(async (isAlive: () => boolean) => {
+    try {
+      const [list, experts, mine] = await Promise.all([
+        teamTemplatesApi.list(),
+        expertLabelsApi.list(),
+        myTeamTemplatesApi.list(),
+      ]);
+      if (!isAlive()) return;
+      setTemplates(list.templates ?? []);
+      setLabels(experts);
+      setSaved(mine.templates ?? []);
+    } catch {
+      if (isAlive()) message.error(tRef.current("chat.roster.teamLoadFailed"));
+    }
+  }, []);
 
   useEffect(() => {
     if (!open) return;
     let alive = true;
     setLoading(true);
-    void Promise.all([teamTemplatesApi.list(), expertLabelsApi.list()])
-      .then(([list, experts]) => {
-        if (!alive) return;
-        setTemplates(list.templates ?? []);
-        setLabels(experts);
-      })
-      .catch(() => {
-        if (alive) message.error(t("chat.roster.teamLoadFailed"));
-      })
-      .finally(() => {
-        if (alive) setLoading(false);
-      });
+    void loadTemplates(() => alive).finally(() => {
+      if (alive) setLoading(false);
+    });
     return () => {
       alive = false;
     };
-  }, [open, t]);
+  }, [loadTemplates, open]);
 
   useEffect(() => {
     if (!open) {
+      composeAbort.current?.abort();
       setDraft(null);
       setText("");
+      setRefining(false);
+      setComposing(false);
+      setSavingName(null);
+      editedRef.current = false;
     }
   }, [open]);
 
   const descOf = useMemo(() => {
     const map = new Map<string, string>();
     for (const item of labels) {
-      const text = (item.description?.zh || "").trim();
-      if (text) map.set(item.id, text.slice(0, 60));
+      const value = (item.description?.zh || "").trim();
+      if (value) map.set(item.id, value.slice(0, 60));
     }
     return (slug: string) => map.get(slug) ?? "";
   }, [labels]);
@@ -98,8 +138,19 @@ export default function TeamSummonDialog({
     return (slug: string) => map.get(slug) ?? slug;
   }, [labels]);
 
+  const markEdited = () => {
+    editedRef.current = true;
+  };
+
   const openTemplate = (template: TeamTemplate) => {
-    const roles: ComposedRole[] = template.member_slugs.map((slug) => {
+    editedRef.current = false;
+    // The leader is part of the team, not a separate seat: a draft where the
+    // leader is missing from the list has nobody to mark as 主理人 and no one
+    // to trust with the verdict.
+    const slugs = Array.from(
+      new Set([template.leader_slug, ...template.member_slugs].filter(Boolean)),
+    );
+    const roles: ComposedRole[] = slugs.map((slug) => {
       const hop = template.handoffs.find((item) => item.from === slug);
       return {
         slug,
@@ -123,32 +174,58 @@ export default function TeamSummonDialog({
     });
   };
 
-  const composeDraft = async () => {
+  const openSaved = (template: SavedTeamTemplate) => {
+    editedRef.current = false;
+    setDraft({
+      key: template.template_id,
+      title: template.name,
+      reason: template.reason,
+      roles: toDraftRoles(template.roles),
+      leader: template.roles[0]?.slug,
+      candidates: labels.map((item) => ({
+        slug: item.id,
+        label: item.label?.zh || item.id,
+        scene: "",
+      })),
+    });
+  };
+
+  const composeDraft = () => {
     const query = text.trim();
     if (!query) return;
+    composeAbort.current?.abort();
     setComposing(true);
-    try {
-      const result = await teamTemplatesApi.compose(query, agentId);
-      setDraft({
-        key: `compose:${result.intent_id ?? "none"}`,
-        title: result.label ?? t("chat.roster.teamDraftTitle"),
-        reason: result.reason ?? "",
-        roles: result.roles.map((role) => ({
-          slug: role.slug,
-          label: role.label,
-          duty: role.duty,
-          handoff: role.handoff,
-          why: role.why,
-          handoff_to: role.handoff_to,
-        })),
-        source: result.composed_by,
-        candidates: result.candidates,
-      });
-    } catch {
-      message.error(t("chat.roster.teamComposeFailed"));
-    } finally {
-      setComposing(false);
-    }
+    setRefining(true);
+    editedRef.current = false;
+    const controller = teamTemplatesApi.composeStream(query, agentId, {
+      onDraft: (result) => {
+        setComposing(false);
+        setDraft({
+          key: `compose:${result.intent_id ?? "none"}`,
+          title: result.label ?? t("chat.roster.teamDraftTitle"),
+          reason: result.reason ?? "",
+          roles: toDraftRoles(result.roles),
+          source: result.composed_by,
+          candidates: result.candidates,
+        });
+      },
+      onRefined: (result) => {
+        if (editedRef.current) return;
+        setDraft({
+          key: `compose:${result.intent_id ?? "none"}`,
+          title: result.label ?? t("chat.roster.teamDraftTitle"),
+          reason: result.reason ?? "",
+          roles: toDraftRoles(result.roles),
+          source: result.composed_by,
+          candidates: result.candidates,
+        });
+      },
+      onDone: () => {
+        setComposing(false);
+        setRefining(false);
+      },
+    });
+    composeAbort.current = controller;
   };
 
   const labelOf = (slug: string) =>
@@ -163,6 +240,7 @@ export default function TeamSummonDialog({
   };
 
   const swapRole = (index: number, slug: string) => {
+    markEdited();
     setDraft((prev) => {
       if (!prev) return prev;
       const roles = prev.roles.map((role, i) =>
@@ -186,6 +264,7 @@ export default function TeamSummonDialog({
   };
 
   const removeRole = (index: number) => {
+    markEdited();
     setDraft((prev) => {
       if (!prev || prev.roles.length <= 2) return prev;
       const roles = prev.roles.filter((_, i) => i !== index);
@@ -196,7 +275,21 @@ export default function TeamSummonDialog({
     });
   };
 
+  const moveRole = (index: number, delta: number) => {
+    markEdited();
+    setDraft((prev) => {
+      if (!prev) return prev;
+      const target = index + delta;
+      if (target < 0 || target >= prev.roles.length) return prev;
+      const roles = [...prev.roles];
+      const [moved] = roles.splice(index, 1);
+      roles.splice(target, 0, moved);
+      return { ...prev, roles };
+    });
+  };
+
   const addRole = (slug: string) => {
+    markEdited();
     setDraft((prev) => {
       if (!prev || prev.roles.length >= 6) return prev;
       if (prev.roles.some((role) => role.slug === slug)) return prev;
@@ -205,6 +298,33 @@ export default function TeamSummonDialog({
         roles: [...prev.roles, { slug, label: labelOf(slug), duty: "", handoff: "", why: "" }],
       };
     });
+  };
+
+  const saveTemplate = async (name: string) => {
+    if (!draft) return;
+    const title = name.trim();
+    if (!title) return;
+    try {
+      const stored = await myTeamTemplatesApi.save({
+        name: title,
+        reason: draft.reason,
+        roles: draft.roles,
+      });
+      setSaved((prev) => [stored, ...prev.filter((item) => item.template_id !== stored.template_id)]);
+      setSavingName(null);
+      message.success(t("chat.roster.teamSaved", { name: stored.name }));
+    } catch {
+      message.error(t("chat.roster.teamSaveFailed"));
+    }
+  };
+
+  const deleteTemplate = async (templateId: string) => {
+    try {
+      await myTeamTemplatesApi.remove(templateId);
+      setSaved((prev) => prev.filter((item) => item.template_id !== templateId));
+    } catch {
+      message.error(t("chat.roster.teamDeleteFailed"));
+    }
   };
 
   const confirm = async () => {
@@ -231,6 +351,47 @@ export default function TeamSummonDialog({
       setConfirming(false);
     }
   };
+
+  const reorderButtons = (index: number, total: number) => (
+    <span style={{ display: "inline-flex", gap: 2 }}>
+      <button
+        type="button"
+        aria-label={t("chat.roster.teamMoveUp")}
+        data-action="move-up"
+        disabled={index === 0}
+        onClick={() => moveRole(index, -1)}
+        style={{
+          display: "inline-flex",
+          padding: 2,
+          border: "none",
+          background: "transparent",
+          color: "var(--fn-text-tertiary)",
+          cursor: index === 0 ? "default" : "pointer",
+          opacity: index === 0 ? 0.3 : 1,
+        }}
+      >
+        <ArrowUp size={12} />
+      </button>
+      <button
+        type="button"
+        aria-label={t("chat.roster.teamMoveDown")}
+        data-action="move-down"
+        disabled={index === total - 1}
+        onClick={() => moveRole(index, 1)}
+        style={{
+          display: "inline-flex",
+          padding: 2,
+          border: "none",
+          background: "transparent",
+          color: "var(--fn-text-tertiary)",
+          cursor: index === total - 1 ? "default" : "pointer",
+          opacity: index === total - 1 ? 0.3 : 1,
+        }}
+      >
+        <ArrowDown size={12} />
+      </button>
+    </span>
+  );
 
   return (
     <Modal
@@ -284,6 +445,7 @@ export default function TeamSummonDialog({
             {draft.roles.map((role, index) => (
               <div
                 key={role.slug}
+                data-role-slug={role.slug}
                 style={{
                   padding: "8px 10px",
                   border: "1px solid var(--fn-border-secondary)",
@@ -309,9 +471,10 @@ export default function TeamSummonDialog({
                   ) : (
                     <button
                       type="button"
-                      onClick={() =>
-                        setDraft((prev) => (prev ? { ...prev, leader: role.slug } : prev))
-                      }
+                      onClick={() => {
+                        markEdited();
+                        setDraft((prev) => (prev ? { ...prev, leader: role.slug } : prev));
+                      }}
                       style={{
                         padding: 0,
                         border: "none",
@@ -324,7 +487,8 @@ export default function TeamSummonDialog({
                       {t("chat.roster.teamMakeLeader")}
                     </button>
                   )}
-                  <span style={{ marginLeft: "auto", display: "flex", gap: 8 }}>
+                  <span style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 8 }}>
+                    {reorderButtons(index, draft.roles.length)}
                     <Popover
                       trigger="click"
                       placement="left"
@@ -480,13 +644,56 @@ export default function TeamSummonDialog({
           <div style={{ color: "var(--fn-text-tertiary)", fontSize: 12 }}>
             {t("chat.roster.teamCost", { count: draft.roles.length })}
           </div>
-          {draft.source ? (
-            <div style={{ color: "var(--fn-text-tertiary)", fontSize: 11 }}>
-              {draft.source === "ai"
-                ? t("chat.roster.teamByAi")
-                : t("chat.roster.teamByRules")}
-            </div>
-          ) : null}
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            {draft.source ? (
+              <span style={{ color: "var(--fn-text-tertiary)", fontSize: 11 }}>
+                {draft.source === "ai"
+                  ? t("chat.roster.teamByAi")
+                  : refining
+                    ? t("chat.roster.teamRefining")
+                    : t("chat.roster.teamByRules")}
+              </span>
+            ) : null}
+            {savingName === null ? (
+              <button
+                type="button"
+                onClick={() => setSavingName(draft.title)}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 4,
+                  padding: 0,
+                  border: "none",
+                  background: "transparent",
+                  color: "var(--fn-color-brand)",
+                  fontSize: 11,
+                  cursor: "pointer",
+                }}
+              >
+                <Save size={12} />
+                {t("chat.roster.teamSaveAs")}
+              </button>
+            ) : (
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                <Input
+                  size="small"
+                  autoFocus
+                  value={savingName}
+                  maxLength={40}
+                  style={{ width: 160 }}
+                  placeholder={t("chat.roster.teamSaveName")}
+                  onChange={(event) => setSavingName(event.target.value)}
+                  onPressEnter={() => void saveTemplate(savingName)}
+                />
+                <Button size="small" type="primary" onClick={() => void saveTemplate(savingName)}>
+                  {t("chat.roster.teamSaveConfirm")}
+                </Button>
+                <Button size="small" onClick={() => setSavingName(null)}>
+                  {t("chat.roster.teamSaveCancel")}
+                </Button>
+              </span>
+            )}
+          </div>
           <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
             <Button onClick={() => setDraft(null)} disabled={confirming}>
               {t("chat.roster.teamBack")}
@@ -506,14 +713,73 @@ export default function TeamSummonDialog({
             <Input
               value={text}
               onChange={(event) => setText(event.target.value)}
-              onPressEnter={() => void composeDraft()}
+              onPressEnter={() => composeDraft()}
               placeholder={t("chat.roster.teamComposePlaceholder")}
               maxLength={200}
             />
-            <Button loading={composing} onClick={() => void composeDraft()}>
+            <Button loading={composing} onClick={() => composeDraft()}>
               {t("chat.roster.teamComposeBtn")}
             </Button>
           </div>
+          {saved.length ? (
+            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+              <div style={{ color: "var(--fn-text-tertiary)", fontSize: 12 }}>
+                {t("chat.roster.teamMyTemplates")}
+              </div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                {saved.map((item) => (
+                  <span
+                    key={item.template_id}
+                    data-saved-template={item.template_id}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 6,
+                      padding: "5px 10px",
+                      border: "1px solid var(--fn-border-secondary)",
+                      borderRadius: 999,
+                      background: "var(--fn-bg-primary)",
+                      fontSize: 12,
+                      boxShadow: "0 1px 2px rgba(16, 24, 40, 0.06)",
+                    }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => openSaved(item)}
+                      style={{
+                        padding: 0,
+                        border: "none",
+                        background: "transparent",
+                        fontSize: 12,
+                        cursor: "pointer",
+                      }}
+                    >
+                      {item.name}
+                      <span style={{ color: "var(--fn-text-tertiary)" }}>{` · ${item.size}`}</span>
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={t("chat.roster.teamDeleteTemplate")}
+                      title={t("chat.roster.teamDeleteTemplate")}
+                      onClick={() => void deleteTemplate(item.template_id)}
+                      style={{
+                        display: "inline-flex",
+                        padding: 2,
+                        marginRight: -2,
+                        border: "none",
+                        borderRadius: 999,
+                        background: "transparent",
+                        color: "var(--fn-text-tertiary)",
+                        cursor: "pointer",
+                      }}
+                    >
+                      <Trash2 size={12} />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            </div>
+          ) : null}
           <div
             style={{
               display: "grid",
@@ -543,7 +809,8 @@ export default function TeamSummonDialog({
                   {template.label.zh}
                   <span style={{ color: "var(--fn-text-tertiary)", fontWeight: 400 }}>
                     {" "}
-                    · {template.member_slugs.length}
+                    ·{" "}
+                    {new Set([template.leader_slug, ...template.member_slugs]).size}
                   </span>
                 </div>
                 <div
