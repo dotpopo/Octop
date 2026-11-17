@@ -89,7 +89,7 @@ export default function TeamSummonDialog({
         slug,
         label: nameOf(slug),
         duty: "",
-        handoff: hop ? `${nameOf(hop.to)} · ${hop.artifact}` : "",
+        handoff: hop ? `→ ${nameOf(hop.to)} · ${hop.artifact}` : "",
       };
     });
     setDraft({

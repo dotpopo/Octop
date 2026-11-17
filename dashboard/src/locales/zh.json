@@ -1479,7 +1479,7 @@
       "teamComposePlaceholder": "说说你要做什么，我来组队",
       "teamComposeBtn": "组队",
       "teamComposeFailed": "组队失败，换个说法试试",
-      "teamCost": "{{count}} 位专家会依次回答，消耗比单人更多",
+      "teamCost": "{{count}} 位专家会诊，给你一条结论；消耗比单人更高",
       "teamLeader": "主理人",
       "teamBack": "换一个",
       "teamConfirm": "召唤这个团",

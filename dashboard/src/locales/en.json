@@ -1479,7 +1479,7 @@
       "teamComposePlaceholder": "Describe the job and I will shape a team",
       "teamComposeBtn": "Compose",
       "teamComposeFailed": "Could not compose, try different words",
-      "teamCost": "{{count}} experts answer in turn, costing more than one",
+      "teamCost": "{{count}} experts consult and return one verdict; costs more than one",
       "teamLeader": "Lead",
       "teamBack": "Pick another",
       "teamConfirm": "Summon this team",
