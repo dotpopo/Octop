@@ -13,6 +13,7 @@
     "en": "Tell me what you need from Financial Analyst."
   },
   "icon_name": "wallet",
+  "icon_url": "/experts/avatars/financial-analyst.svg",
   "color": "#22c55e",
   "scene": "finance",
   "prompt_files": [

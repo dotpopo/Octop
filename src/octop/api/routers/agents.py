@@ -142,11 +142,26 @@ def _owner_username(server: Any, row: Any) -> str | None:
 
 def _agent_icon_url(row: Any, cfg: dict[str, Any]) -> str | None:
     stored = row.icon_url or cfg.get("icon_url")
-    if getattr(row, "kind", None) != "team":
-        return stored
-    from octop.infra.agents.teams import team_icon_url  # noqa: PLC0415
+    if getattr(row, "kind", None) == "team":
+        from octop.infra.agents.teams import team_icon_url  # noqa: PLC0415
 
-    return team_icon_url(stored)
+        return team_icon_url(stored)
+    return _template_portrait(row, stored)
+
+
+def _template_portrait(row: Any, stored: Any) -> str | None:
+    """Use the template portrait while the agent has not picked its own.
+
+    An agent created before its template shipped a portrait keeps the scene
+    fallback forever; the portrait belongs to the expert, not to that row.
+    """
+    text = str(stored or "").strip()
+    template = str(getattr(row, "template_name", "") or "").strip()
+    if not template or not (text == "" or text.startswith("/experts/avatars/scene-")):
+        return stored
+    from octop.infra.agents.experts.catalog import has_bundled_avatar  # noqa: PLC0415
+
+    return f"/experts/avatars/{template}.svg" if has_bundled_avatar(template) else stored
 
 
 def _viewer_mcp_servers(

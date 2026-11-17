@@ -13,6 +13,7 @@
     "en": "Tell me what you need from Evidence Collector."
   },
   "icon_name": "check-circle",
+  "icon_url": "/experts/avatars/evidence-collector.svg",
   "color": "#14b8a6",
   "scene": "tech",
   "prompt_files": [

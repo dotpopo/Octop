@@ -13,6 +13,7 @@
     "en": "Tell me what you need from Frontend Developer."
   },
   "icon_name": "code",
+  "icon_url": "/experts/avatars/frontend-developer.svg",
   "color": "#06b6d4",
   "scene": "tech",
   "prompt_files": [

@@ -210,6 +210,42 @@ def task_examples(mission: str, name: str, en_name: str) -> dict[str, list[str]]
     }
 
 
+AVATAR_DIR = Path(__file__).resolve().parents[1] / "dashboard/public/experts/avatars"
+
+
+def _mix_with_white(hex_color: str, ratio: float) -> str:
+    value = hex_color.lstrip("#")
+    r, g, b = (int(value[i : i + 2], 16) for i in (0, 2, 4))
+    out = [round(channel + (255 - channel) * ratio) for channel in (r, g, b)]
+    return "#" + "".join(f"{c:02X}" for c in out)
+
+
+def write_avatar(slug: str, emoji: str, name: str, color: str, dry_run: bool) -> None:
+    """A portrait per expert, generated from its emoji and division colour."""
+    light = _mix_with_white(color, 0.78)
+    glyph = emoji.strip() or name[:1]
+    font_size = 56 if emoji.strip() else 48
+    font_weight = "400" if emoji.strip() else "600"
+    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="{slug}">
+  <defs>
+    <linearGradient id="bg-{slug}" x1="18" y1="10" x2="112" y2="118" gradientUnits="userSpaceOnUse">
+      <stop stop-color="{light}"/>
+      <stop offset="1" stop-color="{color}"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="32" fill="url(#bg-{slug})"/>
+  <circle cx="64" cy="60" r="34" fill="#FFFFFF" opacity="0.16"/>
+  <text x="64" y="64" text-anchor="middle" dominant-baseline="central"
+        font-family="Apple Color Emoji, Segoe UI Emoji, Noto Color Emoji, sans-serif"
+        font-size="{font_size}" font-weight="{font_weight}" fill="#FFFFFF">{glyph}</text>
+</svg>
+"""
+    if dry_run:
+        return
+    AVATAR_DIR.mkdir(parents=True, exist_ok=True)
+    (AVATAR_DIR / f"{slug}.svg").write_text(svg, encoding="utf-8")
+
+
 def build(meta: dict[str, str], body: str, slug: str, dept: str) -> dict[str, object]:
     sections = split_sections(body)
     identity = pick_section(sections, "🧠", "身份")
@@ -226,6 +262,7 @@ def build(meta: dict[str, str], body: str, slug: str, dept: str) -> dict[str, ob
         "description": {"zh": description, "en": f"{en_name} for {SCENE_BY_DEPT[dept]} work."},
         "welcome_message": {"zh": description[:40], "en": f"Tell me what you need from {en_name}."},
         "icon_name": ICON_BY_DEPT[dept],
+        "icon_url": f"/experts/avatars/{slug}.svg",
         "color": color,
         "scene": SCENE_BY_DEPT[dept],
         "prompt_files": ["SOUL.md", "IDENTITY.md"],
@@ -268,6 +305,13 @@ def main() -> int:
             )
             (target / "SOUL.md").write_text(
                 f"# {manifest['label']['zh']}\n\n{mission}\n", encoding="utf-8"
+            )
+            write_avatar(
+                slug,
+                str(meta.get("emoji") or ""),
+                str(manifest["label"]["zh"]),
+                str(manifest["color"]),
+                False,
             )
         written += 1
         print(f"ok  {slug:26} <- {rel}")

@@ -13,6 +13,7 @@
     "en": "Tell me what you need from Ux Architect."
   },
   "icon_name": "pen-tool",
+  "icon_url": "/experts/avatars/ux-architect.svg",
   "color": "#a855f7",
   "scene": "design",
   "prompt_files": [

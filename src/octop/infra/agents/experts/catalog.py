@@ -460,6 +460,11 @@ def read_text_file_contents(expert_dir: Path, paths: list[str]) -> list[dict[str
     return out
 
 
+def has_bundled_avatar(expert_id: str) -> bool:
+    """True when the shipped portrait set contains this id."""
+    return expert_id in _BUNDLED_AVATAR_IDS
+
+
 def builtin_expert_avatar_url(expert_id: str) -> str:
     """Public dashboard URL for a bundled expert portrait."""
     return _BUILTIN_AVATAR_URL_TEMPLATE.format(expert_id=expert_id)

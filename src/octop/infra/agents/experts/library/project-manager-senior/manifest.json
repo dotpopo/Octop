@@ -13,6 +13,7 @@
     "en": "Tell me what you need from Project Manager Senior."
   },
   "icon_name": "clipboard-list",
+  "icon_url": "/experts/avatars/project-manager-senior.svg",
   "color": "#3b82f6",
   "scene": "tech",
   "prompt_files": [

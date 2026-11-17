@@ -13,6 +13,7 @@
     "en": "Tell me what you need from Content Creator."
   },
   "icon_name": "megaphone",
+  "icon_url": "/experts/avatars/content-creator.svg",
   "color": "#ec4899",
   "scene": "marketing",
   "prompt_files": [

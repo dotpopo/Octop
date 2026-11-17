@@ -13,6 +13,7 @@
     "en": "Tell me what you need from Software Architect."
   },
   "icon_name": "code",
+  "icon_url": "/experts/avatars/software-architect.svg",
   "color": "#6366f1",
   "scene": "tech",
   "prompt_files": [

@@ -13,6 +13,7 @@
     "en": "Tell me what you need from Reality Checker."
   },
   "icon_name": "check-circle",
+  "icon_url": "/experts/avatars/reality-checker.svg",
   "color": "#ef4444",
   "scene": "tech",
   "prompt_files": [

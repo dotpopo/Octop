@@ -13,6 +13,7 @@
     "en": "Tell me what you need from Product Manager."
   },
   "icon_name": "package",
+  "icon_url": "/experts/avatars/product-manager.svg",
   "color": "#3b82f6",
   "scene": "tech",
   "prompt_files": [

@@ -13,6 +13,7 @@
     "en": "Tell me what you need from Research Synthesist."
   },
   "icon_name": "search",
+  "icon_url": "/experts/avatars/research-synthesist.svg",
   "color": "#06b6d4",
   "scene": "academic",
   "prompt_files": [

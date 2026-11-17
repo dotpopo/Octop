@@ -13,6 +13,7 @@
     "en": "Tell me what you need from Xiaohongshu Operator."
   },
   "icon_name": "megaphone",
+  "icon_url": "/experts/avatars/xiaohongshu-operator.svg",
   "color": "#ec4899",
   "scene": "marketing",
   "prompt_files": [

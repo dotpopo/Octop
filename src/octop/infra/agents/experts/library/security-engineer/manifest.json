@@ -13,6 +13,7 @@
     "en": "Tell me what you need from Security Engineer."
   },
   "icon_name": "code",
+  "icon_url": "/experts/avatars/security-engineer.svg",
   "color": "#ef4444",
   "scene": "tech",
   "prompt_files": [
