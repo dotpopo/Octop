@@ -239,6 +239,27 @@ def check_autonomy_wording() -> None:
                 fail(f"{rel}:{number}: hands control back mid-task: {line.strip()[:70]}")
 
 
+TRANSITION_NARRATION = re.compile(
+    r"(落地形态|目标形态|在此之前不引入|两套 turn 路径|暂不引入|双轨|过渡方案|过渡期"
+    r"|future work|target state|for now we keep both)"
+)
+
+
+def check_transition_narration() -> None:
+    """One shape per place. A doc that keeps a target and a current version
+    leaves the reader guessing which one is true."""
+    targets = [ROOT / "AGENTS.md", ROOT / "CODING_STANDARDS.md"]
+    targets += sorted((ROOT / "docs/agent-notes").glob("*.md"))
+    targets += sorted((ROOT / "docs/experts").glob("*.md"))
+    for path in targets:
+        if not path.exists():
+            continue
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if TRANSITION_NARRATION.search(line):
+                rel = path.relative_to(ROOT).as_posix()
+                fail(f"{rel}:{number}: keeps a target and a current shape: {line.strip()[:70]}")
+
+
 def main() -> int:
     check_manifests()
     check_team_templates()
@@ -248,6 +269,7 @@ def main() -> int:
     check_comment_archaeology()
     check_doc_archaeology()
     check_autonomy_wording()
+    check_transition_narration()
     if failures:
         print(f"check-standards: {len(failures)} problem(s)")
         for item in failures:
