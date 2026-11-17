@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Popover, Tooltip } from "antd";
-import { Pin, Plus, X } from "lucide-react";
+import { Pin, Plus, Users, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { message } from "@/utils/antdMessage";
@@ -9,6 +9,7 @@ import {
   type ThreadMember,
 } from "../../../api/modules/threadMembers";
 import ExpertAgentAvatar, { type ChatAgentOption } from "./ExpertAgentAvatar";
+import TeamSummonDialog from "./TeamSummonDialog";
 import styles from "../index.module.less";
 
 interface ChatRosterChipsProps {
@@ -34,6 +35,8 @@ export default function ChatRosterChips({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
   const [confirming, setConfirming] = useState(false);
+  const [teamOpen, setTeamOpen] = useState(false);
+  const [nameHints, setNameHints] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
     if (!threadId) {
@@ -79,20 +82,30 @@ export default function ChatRosterChips({
     );
   };
 
-  const confirmSelection = async () => {
-    if (!threadId || selected.length === 0) return;
-    setConfirming(true);
-    try {
-      const result = await threadMembersApi.summonBatch(threadId, selected);
+  const mergeIncoming = useCallback(
+    (incoming: ThreadMember[], names: Record<string, string> = {}) => {
+      if (Object.keys(names).length) {
+        setNameHints((prev) => ({ ...prev, ...names }));
+      }
       setMembers((prev) => {
         const next = [...prev];
-        for (const member of [...result.added, ...result.skipped]) {
-          const index = next.findIndex((m) => m.agent_id === member.agent_id);
+        for (const member of incoming) {
+          const index = next.findIndex((item) => item.agent_id === member.agent_id);
           if (index >= 0) next[index] = member;
           else next.push(member);
         }
         return next;
       });
+    },
+    [],
+  );
+
+  const confirmSelection = async () => {
+    if (!threadId || selected.length === 0) return;
+    setConfirming(true);
+    try {
+      const result = await threadMembersApi.summonBatch(threadId, selected);
+      mergeIncoming([...result.added, ...result.skipped]);
       if (result.failed.length) {
         const names = result.failed.map(
           (item) => known.get(item.id)?.name ?? item.id,
@@ -205,7 +218,7 @@ export default function ChatRosterChips({
     <div className={styles.rosterBar}>
       {members.map((member) => {
         const expert = known.get(member.agent_id);
-        const name = expert?.name ?? member.agent_id;
+        const name = nameHints[member.agent_id] ?? expert?.name ?? member.agent_id;
         return (
           <span key={member.agent_id} className={styles.rosterChip}>
             <ExpertAgentAvatar
@@ -256,6 +269,20 @@ export default function ChatRosterChips({
           <span>{t("chat.roster.summon")}</span>
         </button>
       </Popover>
+      <button
+        type="button"
+        className={styles.rosterAdd}
+        onClick={() => setTeamOpen(true)}
+      >
+        <Users size={12} />
+        <span>{t("chat.roster.team")}</span>
+      </button>
+      <TeamSummonDialog
+        open={teamOpen}
+        threadId={threadId}
+        onClose={() => setTeamOpen(false)}
+        onSummoned={mergeIncoming}
+      />
     </div>
   );
 }

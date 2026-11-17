@@ -1021,11 +1021,16 @@ async def create_agent_from_expert(
     if expert is None:
         raise OctopError(ErrorCode.NOT_FOUND, f"expert {expert_id!r} not found")
     assert server.app_runtime is not None
-    # 未指定名称时视为「确保该专家已就绪」：云主机面板授权后会静默调用本接口，
-    # 刷新或重试必须复用已有 agent。显式传 name / agent_id 仍是新建，重名保持 409。
-    if not body.agent_id and not (body.name or "").strip():
+    # Without an explicit agent_id this endpoint means "make sure this expert is
+    # ready": the cloud panel calls it silently, and a team summon calls it once
+    # per member. Reuse the instance that already carries the requested name, so
+    # summoning the same team twice does not fight the name-uniqueness guard.
+    desired_name = (body.name or "").strip()
+    if not body.agent_id:
         for existing_row in server.app_runtime.agent_registry.list_agents(user.id):
             if (existing_row.template_name or "") != expert_id:
+                continue
+            if desired_name and (existing_row.name or "") != desired_name:
                 continue
             return {
                 "id": existing_row.id,

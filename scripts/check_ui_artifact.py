@@ -45,10 +45,23 @@ def main() -> int:
             print(f"check-ui-artifact: ok, {entry} contains {args.marker!r}")
             return 0
 
+    # The marker may live in a lazily imported chunk, which the entry only
+    # references by name. Check reachability instead of assuming one file.
+    referenced = "\n".join(
+        (BUILT / "assets" / name).read_text(encoding="utf-8", errors="ignore")
+        for name in entries
+    )
+    for chunk in sorted((BUILT / "assets").glob("index.*.js")):
+        if args.marker not in chunk.read_text(encoding="utf-8", errors="ignore"):
+            continue
+        if chunk.name in referenced or chunk.name in html:
+            print(f"check-ui-artifact: ok, {chunk.name} contains {args.marker!r}")
+            return 0
+
     others = sorted(p.name for p in (BUILT / "assets").glob("index.*.js"))
     print(
-        f"check-ui-artifact: {args.marker!r} missing from {', '.join(entries)}; "
-        f"entry looks stale (index bundles on disk: {', '.join(others)})"
+        f"check-ui-artifact: {args.marker!r} missing from {', '.join(entries)} "
+        f"and their chunks; entry looks stale (bundles on disk: {', '.join(others)})"
     )
     return 1
 

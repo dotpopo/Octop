@@ -88,3 +88,17 @@ Inject it as `localStorage.auth_token`, then reload. For Bombadil, see
    `await navigator.serviceWorker.getRegistrations()` then `unregister()`.
 3. `uv run python scripts/smoke_chat.py --port 8089 --db <copy>` proves one real turn works
    before you blame the UI.
+
+## Skill packages
+
+`OCTOP_HOME` decides where skill packages are read from. A dev home without
+`skill-packages/` makes every expert that carries a package fail at startup,
+and the chat page then shows a full-screen failure instead of the thread.
+Link the real directory in:
+
+```bash
+cmd //c "mklink /J D:\2026\Octop\dev\home\skill-packages D:\2026\Octop\data\skill-packages"
+```
+
+The same rule applies to `agents/`: a fresh home has no workspaces, so link
+that one too before starting.
