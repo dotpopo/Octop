@@ -134,5 +134,6 @@
       "Every Friday at 16:00, check certificate and key expiry and list anything due within 30 days",
       "On the 1st of each month at 10:00, send a capacity and cost brief: nodes, storage, and this month's bill"
     ]
-  }
+  },
+  "icon_url": "/experts/avatars/ops-engineer.svg"
 }

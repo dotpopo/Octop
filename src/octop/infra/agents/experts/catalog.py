@@ -465,6 +465,38 @@ def has_bundled_avatar(expert_id: str) -> bool:
     return expert_id in _BUNDLED_AVATAR_IDS
 
 
+_AVATAR_VERSIONS: dict[str, str] | None = None
+
+
+def _avatar_versions() -> dict[str, str]:
+    global _AVATAR_VERSIONS
+    if _AVATAR_VERSIONS is not None:
+        return _AVATAR_VERSIONS
+    versions: dict[str, str] = {}
+    root = bundled_avatars_dir()
+    if root is not None and root.exists():
+        for path in root.glob("*.svg"):
+            stat = path.stat()
+            versions[path.stem] = f"{int(stat.st_mtime):x}{stat.st_size:x}"
+    _AVATAR_VERSIONS = versions
+    return versions
+
+
+def with_avatar_version(url: str | None) -> str | None:
+    """Append a content version so a regenerated portrait is not served stale."""
+    text = str(url or "").strip()
+    prefix = "/experts/avatars/"
+    if not text.startswith(prefix):
+        return url
+    name = text[len(prefix) :].split("?", 1)[0]
+    if not name.endswith(".svg"):
+        return url
+    version = _avatar_versions().get(name[:-4])
+    if not version:
+        return url
+    return f"{prefix}{name}?v={version}"
+
+
 def builtin_expert_avatar_url(expert_id: str) -> str:
     """Public dashboard URL for a bundled expert portrait."""
     return _BUILTIN_AVATAR_URL_TEMPLATE.format(expert_id=expert_id)
@@ -847,10 +879,12 @@ class ExpertCatalog:
                     welcome_message_zh=_coerce_label(data.get("welcome_message"), "zh"),
                     welcome_message_en=_coerce_label(data.get("welcome_message"), "en"),
                     icon_name=data.get("icon_name"),
-                    icon_url=resolve_expert_icon_url(
-                        ex_id,
-                        data.get("icon_url"),
-                        scene=_manifest_scene(data),
+                    icon_url=with_avatar_version(
+                        resolve_expert_icon_url(
+                            ex_id,
+                            data.get("icon_url"),
+                            scene=_manifest_scene(data),
+                        )
                     ),
                     color=data.get("color"),
                     quick_prompts=_parse_quick_prompts(data),

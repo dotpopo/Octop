@@ -157,11 +157,16 @@ def _template_portrait(row: Any, stored: Any) -> str | None:
     """
     text = str(stored or "").strip()
     template = str(getattr(row, "template_name", "") or "").strip()
-    if not template or not (text == "" or text.startswith("/experts/avatars/scene-")):
-        return stored
-    from octop.infra.agents.experts.catalog import has_bundled_avatar  # noqa: PLC0415
+    from octop.infra.agents.experts.catalog import (  # noqa: PLC0415
+        has_bundled_avatar,
+        with_avatar_version,
+    )
 
-    return f"/experts/avatars/{template}.svg" if has_bundled_avatar(template) else stored
+    if text and not text.startswith("/experts/avatars/scene-"):
+        return with_avatar_version(text) or stored
+    if not template or not has_bundled_avatar(template):
+        return stored
+    return with_avatar_version(f"/experts/avatars/{template}.svg")
 
 
 def _viewer_mcp_servers(

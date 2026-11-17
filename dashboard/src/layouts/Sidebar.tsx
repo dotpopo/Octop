@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -439,7 +439,6 @@ export default function Sidebar({
   const [savedLayout, setSavedLayout] = useState<SidebarNavLayout | null>(null);
   const [customizerOpen, setCustomizerOpen] = useState(false);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
-  const onboardingChecked = useRef(false);
   const navSections = useMemo(
     () => sectionsFromLayout(catalog, savedLayout),
     [catalog, savedLayout],
@@ -457,12 +456,6 @@ export default function Sidebar({
       .then((prefs) => {
         if (cancelled) return;
         setSavedLayout(prefs.sidebar_nav ?? null);
-        // Open the welcome guide once per session for users who have not
-        // finished or skipped it yet.
-        if (!onboardingChecked.current) {
-          onboardingChecked.current = true;
-          if (!prefs.onboarding_completed) setOnboardingOpen(true);
-        }
       })
       .catch(() => {
         /* keep the default nav */

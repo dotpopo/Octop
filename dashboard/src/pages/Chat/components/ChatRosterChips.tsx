@@ -178,7 +178,7 @@ export default function ChatRosterChips({
                 iconName={expert.icon_name}
                 iconUrl={expert.icon_url}
                 color={expert.color}
-                size={22}
+                size={26}
               />
               <span className={styles.rosterOptionName}>{expert.name}</span>
               {!isSelected && capReached ? (
@@ -225,7 +225,7 @@ export default function ChatRosterChips({
               iconName={expert?.icon_name}
               iconUrl={expert?.icon_url}
               color={expert?.color}
-              size={18}
+              size={24}
             />
             <span className={styles.rosterChipName}>{name}</span>
             <Tooltip
