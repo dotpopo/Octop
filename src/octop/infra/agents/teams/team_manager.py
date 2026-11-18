@@ -169,6 +169,14 @@ class TeamManager:
     def replace_thread_message_repo(self, repo: Any) -> None:
         self._thread_message_repo = repo
 
+    def peer_allowlist_for(self, thread_id: str | None) -> list[str]:
+        """Experts summoned into this conversation, as a peer allowlist."""
+        teams = getattr(self._agent_manager, "teams", None)
+        getter = getattr(teams, "peer_allowlist_for", None)
+        if not callable(getter):
+            return []
+        return list(getter(thread_id) or [])
+
     # -- ask_agent session (member page) -------------------------------------
 
     async def prepare_peer_session(self, call: PeerCall) -> PeerSession | None:

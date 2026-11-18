@@ -862,7 +862,7 @@ class TeamTemplate:
 
 #### 6.1 已存在的能力
 
-- 名册链路：`thread_members`（schema v29）、`ThreadMemberRepo`、`/api/threads/{id}/members` 四个端点、`ChatRosterChips`（召唤 / 置顶 / 撤下）。状态转移由 `tests/unit/db/test_thread_members_fsm.py` 固定。
+- 名册链路：`thread_members`（schema v29）、`ThreadMemberRepo`、`/api/threads/{id}/members` 四个端点、`ChatRosterChips`（召唤 / 置顶 / 撤下）。状态转移由 `tests/unit/db/test_thread_members_fsm.py` 固定。名册同时是运行时输入：`TeamService.peer_allowlist_for()` 把它变成请求级 `team_peers`，并在本轮说明里点名，召唤到的专家才会被真正调用（`tests/unit/agents/test_roster_peers.py`）。
 - 角色库：`library/` 收录 12 位策展角色，`scripts/import_agency_agents.py` 可重跑。
 - 编队模板：`infra/agents/teams/templates.py` 八个常量，`GET /api/teams/templates` 返回它们。
 

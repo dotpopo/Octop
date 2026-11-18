@@ -143,6 +143,22 @@ def _overwrite_last_user_text(request: dict[str, Any], text: str) -> None:
     )
 
 
+def _append_turn_note(request: dict[str, Any], text: str) -> None:
+    """Add a turn note after this turn's user message.
+
+    The harness owns this channel: a note is a message marked with
+    ``_octop_turn_note``, it merges into the single note slot, and it keeps the
+    system prompt cacheable. Writing it here means the roster sits next to the
+    ``@`` roster the harness injects, instead of in a second place.
+    """
+    messages = request.get("messages")
+    if not isinstance(messages, list) or not messages or not text.strip():
+        return
+    from octop_harness.middleware.turn_note import insert_turn_note  # noqa: PLC0415
+
+    request["messages"] = insert_turn_note(messages, text)
+
+
 class _MessageEventSink(SlashSink):
     def __init__(self) -> None:
         self.events: list[MessageEvent] = []
@@ -1086,6 +1102,7 @@ class GlobalProcessor:
             reasoning_overrides=reasoning_overrides,
         )
         self.teams.stamp_host_runtime(request, agent_id)
+        self._stamp_roster_peers(request, thread_id=thread_id, agent_id=agent_id)
         self._attach_turn_knowledge_config(
             request,
             user_id=user_id,
@@ -1661,6 +1678,53 @@ class GlobalProcessor:
                 )
                 await self._record_turn_history(thread_id, history_tracker)
 
+    def _stamp_roster_peers(
+        self,
+        request: dict[str, Any],
+        *,
+        thread_id: str,
+        agent_id: str,
+    ) -> None:
+        """Let the conversation's summoned experts be the ones this agent calls.
+
+        The roster is per-conversation, so the allowlist is scoped to the
+        request rather than the agent: a 1:1 chat may call the experts it
+        summoned, and nothing else. An empty roster leaves the agent exactly
+        as it was — the roster must not narrow who an unsummoned conversation
+        can reach.
+
+        The roster is also *named*. An allowlist alone is invisible: the agent
+        can call those experts but has no reason to, and it answers alone —
+        which is what a summon is supposed to prevent.
+        """
+        allow = self.teams.peer_allowlist_for(thread_id)
+        if not allow:
+            return
+        configurable = dict(request.get("configurable") or {})
+        configurable["team_peers"] = list(allow)
+        request["configurable"] = configurable
+        note = self._roster_note(allow, agent_id=agent_id)
+        if note:
+            _append_turn_note(request, note)
+
+    def _roster_note(self, allow: list[str], *, agent_id: str) -> str:
+        """Name the summoned experts and say when to call them."""
+        names: list[str] = []
+        for member_id in allow:
+            row = self._agent_repo.get(member_id)
+            if row is None:
+                continue
+            names.append(str(row.name or member_id))
+        if not names:
+            return ""
+        listed = "、".join(names)
+        return (
+            f"[本轮说明]\n用户已经把 {listed} 召唤进本会话。"
+            f"遇到这些专家更擅长的专业问题时，用 ask_agent 把任务交给他们"
+            f"（写清目标、范围、交付格式），不要自己代答；"
+            f"拿到他们的回答后再收口回答用户。"
+        )
+
     async def _build_dashboard_request(
         self,
         msg: InboundMessage,
@@ -1767,6 +1831,7 @@ class GlobalProcessor:
             message_id=client_message_id if isinstance(client_message_id, str) else None,
         )
         self.teams.stamp_host_runtime(request, agent_id)
+        self._stamp_roster_peers(request, thread_id=thread_id, agent_id=agent_id)
         self._attach_turn_knowledge_config(
             request,
             user_id=user_id,

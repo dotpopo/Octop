@@ -22,12 +22,37 @@ class TeamTemplate:
     cost_tier: int
     source: str
     # What the user would type to start this team. Filled from the upstream
-    # example's scenario so summoning a template leaves a ready-to-send brief in
+    # example's scenario so summoning a team leaves a ready-to-send brief in
     # the composer instead of an empty box.
     opening: str = ""
+    # The host's operating plan: which member takes which part, in which
+    # order, and what each one hands over. Without it the host improvises the
+    # workflow every time, which is how a team ends up answering a question
+    # five times instead of once.
+    plan: str = ""
 
     def all_slugs(self) -> tuple[str, ...]:
         return (self.leader_slug, *self.member_slugs)
+
+    def plan_text(self) -> str:
+        """The host's operating plan, derived from the roster and handoffs.
+
+        The drawer shows the order and the arrows, but a host that only sees a
+        list of peers has to invent the workflow every time — which is how one
+        question gets answered five times instead of once. The plan is the
+        order plus what each member hands to the next.
+        """
+        order = [self.leader_slug, *self.member_slugs]
+        outgoing: dict[str, list[str]] = {}
+        for src, dst, artifact in self.handoffs:
+            outgoing.setdefault(src, []).append(f"{dst}（{artifact}）")
+        lines = ["派工顺序：" + " → ".join(order)]
+        if outgoing:
+            lines.append("")
+            lines.append("每位的产出交给谁：")
+            for src, dsts in outgoing.items():
+                lines.append(f"- {src} → {'、'.join(dsts)}")
+        return "\n".join(lines)
 
     def to_api(self) -> dict[str, object]:
         members = set(self.member_slugs)
@@ -48,6 +73,7 @@ class TeamTemplate:
             "cost_tier": self.cost_tier,
             "source": self.source,
             "opening": self.opening,
+            "plan": self.plan or self.plan_text(),
         }
 
 

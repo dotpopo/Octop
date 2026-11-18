@@ -122,6 +122,23 @@ class TeamService:
         self.jobs = jobs or TeamJobTracker()
         self._workspace_for = workspace_for
 
+    def peer_allowlist_for(self, thread_id: str | None) -> list[str]:
+        """Experts summoned into this conversation, as a peer allowlist.
+
+        A summoned expert is only reachable if the agent can call it. Without
+        this the roster is a list the user cannot act on: the agent sees every
+        expert the user owns, so the summon changes nothing about who answers.
+        """
+        if not thread_id:
+            return []
+        from octop.infra.db.repos.thread_members import ThreadMemberRepo
+
+        try:
+            members = ThreadMemberRepo(self._repos.db).list_for_thread(thread_id)
+        except Exception:
+            return []
+        return [member.agent_id for member in members if member.agent_id]
+
     def _workspace(self, team_agent_id: str) -> Any | None:
         if self._workspace_for is None:
             return None
