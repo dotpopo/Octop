@@ -487,12 +487,10 @@ L2 从现有团衍生 → 另存为 / 加一个角色 / 换主理人（增量修
 
 #### 4.8.5 M4 房间模式
 
-状态：`dispatch` ⇄ `discussion`
+状态：`dispatch`（唯一模式）
 
 | 事件 | 从 | 到 | 守卫 |
 |---|---|---|---|
-| `switch` | dispatch | discussion | active 名册 ≥ 2，否则 `MODE_NEEDS_MEMBERS` |
-| `switch` | discussion | dispatch | 无 |
 
 **不变式**：模式切换不改变已完成轮次；`dispatch` 是默认值，名册为空时行为与现状完全等价（保证 R4 回归）。
 
@@ -639,7 +637,7 @@ L2 从现有团衍生 → 另存为 / 加一个角色 / 换主理人（增量修
 | 字段 | 类型 | 说明 |
 |---|---|---|
 | thread_id | TEXT PK | |
-| mode | TEXT NOT NULL DEFAULT 'dispatch' | `dispatch`（只有主理人答）/ `discussion`（全员参与，仍输出一张结论卡） |
+| mode | TEXT NOT NULL DEFAULT 'dispatch' | 只有 `dispatch`：主理人派工，结论覆盖被派工的成员 |
 | team_ack_at | INTEGER NULL | 专家团成本知情确认时间（服务端留痕，前端另有本地记忆） |
 | updated_at | INTEGER NOT NULL | |
 
@@ -657,7 +655,7 @@ L2 从现有团衍生 → 另存为 / 加一个角色 / 换主理人（增量修
 | id | INTEGER PK | |
 | round_id | TEXT | UNIQUE NOT NULL，ULID |
 | thread_id | TEXT | NOT NULL |
-| mode | TEXT | NOT NULL：`dispatch` / `discussion`（是否全员参与） |
+| mode | TEXT | NOT NULL：`dispatch` |
 | trigger_message_id | TEXT | NOT NULL：引发本轮的用户消息 |
 | speakers_json | TEXT | NOT NULL：`[{agent_id, order, status}]`，status ∈ `pending/speaking/done/skipped/late` |
 | presentation | TEXT | NOT NULL DEFAULT 'verdict'：`verdict`（一条结论）/ `roundtable`（旁听，逐条） |

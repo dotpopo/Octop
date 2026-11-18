@@ -3,6 +3,8 @@ import type { ChatMessage } from "../hooks/useChat";
 export interface MessageGroup {
   isGroup: boolean;
   messages: ChatMessage[];
+  /** Team room: member answers, rendered as one collapsible execution record. */
+  memberRecord?: MessageGroup[];
 }
 
 /** Roles that belong to an assistant ReAct turn (must not split the group). */
@@ -196,4 +198,55 @@ export function groupConsecutiveAssistantMessages(
   }
 
   return groups;
+}
+
+
+/**
+ * Collapse consecutive team-member answers into one execution record.
+ *
+ * The room's main flow is the host's answer plus one verdict; a member's
+ * reasoning is still worth keeping, one click away, but it is not what the
+ * reader came for. Only runs of *member* groups collapse — the host's own
+ * bubbles and anything from a 1:1 room stay in place.
+ */
+export function groupMemberRecords(
+  groups: MessageGroup[],
+  hostAgentId?: string,
+): MessageGroup[] {
+  const host = (hostAgentId || "").trim();
+  if (!host) return groups;
+  const isMemberGroup = (group: MessageGroup): boolean =>
+    group.messages.length > 0 &&
+    group.messages.every((message) => {
+      if (message.role !== "assistant" && message.role !== "tool") return false;
+      const speaker = messageSpeakerId(message);
+      return Boolean(speaker) && speaker !== host;
+    });
+
+  const out: MessageGroup[] = [];
+  let run: MessageGroup[] = [];
+  const flush = () => {
+    if (run.length === 0) return;
+    if (run.length === 1) {
+      out.push(run[0]);
+    } else {
+      out.push({
+        isGroup: true,
+        messages: run.flatMap((group) => group.messages),
+        memberRecord: run,
+      });
+    }
+    run = [];
+  };
+
+  for (const group of groups) {
+    if (group.isGroup && !group.memberRecord && isMemberGroup(group)) {
+      run.push(group);
+      continue;
+    }
+    flush();
+    out.push(group);
+  }
+  flush();
+  return out;
 }

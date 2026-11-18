@@ -30,6 +30,8 @@ import { useAutoScroll } from "../hooks/useAutoScroll";
 import { findLastBrowserTurnGroupIndex } from "../utils/messageContent";
 import {
   groupConsecutiveAssistantMessages,
+  groupMemberRecords,
+  messageSpeakerId,
   type MessageGroup,
 } from "../utils/messageGrouping";
 import { resolveLiveSpeakerNames } from "../utils/liveSpeakerLabel";
@@ -43,6 +45,8 @@ import { prependAnchorShift } from "../utils/prependAnchor";
 import * as chatStore from "../hooks/chatStore";
 import { shouldBlockHistoryRefresh } from "../hooks/wsResumeGate";
 import styles from "../index.module.less";
+import { isTeamAgent } from "../../../utils/teamAgent";
+import TeamExecutionRecord from "./TeamExecutionRecord";
 
 /** Virtualize long threads; short chats keep the simpler DOM path. */
 const VIRTUALIZE_THRESHOLD = 30;
@@ -147,6 +151,8 @@ interface GroupRenderContext {
   shellCommandDisabledTitle?: string;
   compactProcess?: boolean;
   registerBubbleRef: (messageId: string, el: HTMLDivElement | null) => void;
+  /** Display name for a team speaker id; falls back to the id. */
+  speakerName: (agentId: string) => string;
 }
 
 function renderMessageGroup(
@@ -165,6 +171,41 @@ function renderMessageGroup(
     lastAssistantGroupIndex: ctx.lastAssistantGroupIndex,
     lastUserGroupIndex: ctx.lastUserGroupIndex,
   });
+
+  if (group.memberRecord) {
+    const speakers = Array.from(
+      new Set(
+        group.messages
+          .map((message) => messageSpeakerId(message))
+          .filter(Boolean),
+      ),
+    );
+    const live = group.messages.some((message) => message.status === "streaming");
+    return (
+      <div
+        key={group.messages[0]?.id ?? "team-record"}
+        data-message-id={group.messages[0]?.id}
+        data-role="assistant"
+        ref={(el) => {
+          for (const msg of group.messages) {
+            ctx.registerBubbleRef(msg.id, el);
+          }
+        }}
+      >
+        <TeamExecutionRecord
+          count={speakers.length}
+          names={speakers.map((id) => ctx.speakerName(id))}
+          live={live}
+        >
+          {group.memberRecord.map((sub) => (
+            <div key={sub.messages[0]?.id ?? "team-record-row"}>
+              {renderMessageGroup(sub, groupIndex, ctx)}
+            </div>
+          ))}
+        </TeamExecutionRecord>
+      </div>
+    );
+  }
 
   if (!group.isGroup || group.messages.length === 1) {
     const msg = group.messages[0];
@@ -318,10 +359,11 @@ export default function MessageList(props: MessageListProps) {
   /** First group id when an older-page load starts. Appends must not count as prepends. */
   const prependAnchorIdRef = useRef<string | null>(null);
 
-  const messageGroups = useMemo(
-    () => groupConsecutiveAssistantMessages(messages, agentId ?? undefined),
-    [messages, agentId],
-  );
+  const messageGroups = useMemo(() => {
+    const hostId = agentId ?? undefined;
+    const groups = groupConsecutiveAssistantMessages(messages, hostId);
+    return isTeamAgent(activeAgent) ? groupMemberRecords(groups, hostId) : groups;
+  }, [messages, agentId, activeAgent]);
   const messageGroupsRef = useRef(messageGroups);
   messageGroupsRef.current = messageGroups;
 
@@ -865,9 +907,15 @@ export default function MessageList(props: MessageListProps) {
     scrollToBottom(true, true);
   }, [isStreaming, messages, scrollToBottom]);
 
+  const speakerName = useCallback(
+    (id: string) => agents.find((item) => item.agent_id === id)?.name || id,
+    [agents],
+  );
+
   const groupContext = useMemo<GroupRenderContext>(
     () => ({
       agentId,
+      speakerName,
       composerLookups,
       isStreaming,
       liveSpeakers,
@@ -917,6 +965,7 @@ export default function MessageList(props: MessageListProps) {
       shellCommandDisabledTitle,
       compactProcess,
       registerBubbleRef,
+      speakerName,
     ],
   );
 

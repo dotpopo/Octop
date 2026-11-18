@@ -2269,6 +2269,10 @@
       "copy": "复制结论",
       "copied": "已复制",
       "nextAction": "按这个下一步继续"
+    },
+    "teamRecord": {
+      "title": "{{count}} 位专家的执行记录",
+      "live": "正在回答…"
     }
   },
   "tools": {

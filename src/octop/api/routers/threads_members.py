@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field
 
 from octop.api.deps import current_user, get_server
 from octop.infra.db.repos.thread_members import RosterFull, ThreadMemberRepo
-from octop.infra.db.repos.thread_room_state import MODE_DISCUSSION, MODES, RoomStateRepo
+from octop.infra.db.repos.thread_room_state import MODE_DISPATCH, MODES, RoomStateRepo
 from octop.infra.errors import ErrorCode, OctopError
 
 router = APIRouter()
@@ -134,15 +134,15 @@ async def put_room_state(
     user: Any = Depends(current_user),
     server: Any = Depends(get_server),
 ) -> dict[str, Any]:
-    """Discussion needs two speakers; dispatch always works."""
+    """A room answers with one host verdict; ``dispatch`` is the only mode."""
     _thread_row(server, thread_id, user)
     repo = RoomStateRepo(_db(server))
     state = repo.get(thread_id)
     if body.mode is not None:
-        if body.mode not in MODES:
+        # ``discussion`` is stored in the table but nothing drives it: the host
+        # decides who speaks. Accepting it would save a setting with no effect.
+        if body.mode != MODE_DISPATCH:
             raise OctopError(ErrorCode.MODE_UNKNOWN, body.mode)
-        if body.mode == MODE_DISCUSSION and _repo(server).count_active(thread_id) < 2:
-            raise OctopError(ErrorCode.MODE_NEEDS_MEMBERS, "discussion needs at least two experts")
         state = repo.set_mode(thread_id, body.mode)
     if body.ack_team:
         state = repo.ack_team(thread_id)
