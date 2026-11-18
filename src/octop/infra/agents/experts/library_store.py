@@ -279,7 +279,9 @@ _SECTION_BUCKETS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("metrics", ("成功指标", "Success Metrics")),
 )
 
-DELIVERABLES_FILE = "references/deliverables.md"
+DELIVERABLES_SKILL_DIR = "skills/deliverables"
+DELIVERABLES_SKILL_FILE = f"{DELIVERABLES_SKILL_DIR}/SKILL.md"
+DELIVERABLES_SKILL_NAME = "{label} · 交付物"
 
 
 def _bucket_of(title: str) -> str | None:
@@ -326,6 +328,20 @@ def split_persona(body: str) -> tuple[str, str, str]:
     return soul, work, deliverables
 
 
+def _deliverable_skill_description(deliverables: str, summary: str) -> str:
+    """A description the skill index can match against a real request."""
+    titles = [
+        line[4:].strip()
+        for line in deliverables.splitlines()
+        if line.startswith("### ") and line[4:].strip()
+    ]
+    if titles:
+        return f"产出{'、'.join(titles[:4])}等交付物时使用：含结构模板与代码示例。"
+    if summary:
+        return "产出交付物时使用：含该角色的模板与代码示例。"
+    return "产出交付物时使用：含模板与代码示例。"
+
+
 def persona_seed_files(entry: dict[str, Any]) -> tuple[tuple[str, str], ...]:
     """Workspace files for an agent created from a library role.
 
@@ -354,17 +370,26 @@ def persona_seed_files(entry: dict[str, Any]) -> tuple[tuple[str, str], ...]:
     else:
         soul, work, deliverables = split_persona(body)
         files.append(("SOUL.md", f"{soul or body}\n\n{PROVENANCE}\n"))
+        skill_name = DELIVERABLES_SKILL_NAME.format(label=label_zh)
         if work:
             pointer = (
-                f"\n\n## 交付物模板\n产出具体交付物前先读 `{DELIVERABLES_FILE}`，"
+                f"\n\n## 交付物模板\n产出具体交付物前先加载技能「{skill_name}」，"
                 "按里面的模板与代码示例来写，不要凭印象编。\n"
                 if deliverables
                 else ""
             )
             files.append(("AGENTS.md", f"# {label_zh} · 工作方式\n\n{work}{pointer}"))
         if deliverables:
+            description = _deliverable_skill_description(deliverables, summary_zh)
             files.append(
-                (DELIVERABLES_FILE, f"# {label_zh} · 交付物与代码示例\n\n{deliverables}\n")
+                (
+                    DELIVERABLES_SKILL_FILE,
+                    "---\n"
+                    f"name: {skill_name}\n"
+                    f"description: {description}\n"
+                    "---\n\n"
+                    f"# {label_zh} · 交付物与代码示例\n\n{deliverables}\n",
+                )
             )
 
     identity = "\n".join(

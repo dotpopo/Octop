@@ -221,13 +221,18 @@ def test_seed_files_keep_code_out_of_the_memory_files() -> None:
     assert set(files) == {
         "SOUL.md",
         "AGENTS.md",
-        library_store.DELIVERABLES_FILE,
+        library_store.DELIVERABLES_SKILL_FILE,
         "IDENTITY.md",
     }
     assert "```" not in files["SOUL.md"]
     assert "```" not in files["AGENTS.md"]
-    assert "const x = 1;" in files[library_store.DELIVERABLES_FILE]
-    assert library_store.DELIVERABLES_FILE in files["AGENTS.md"]
+    skill = files[library_store.DELIVERABLES_SKILL_FILE]
+    assert "const x = 1;" in skill
+    head = skill.splitlines()[:3]
+    assert head[0] == "---"
+    assert head[1] == "name: 人类学家 · 交付物"
+    assert "description: 产出" in head[2]
+    assert "人类学家 · 交付物" in files["AGENTS.md"]
 
 
 def test_the_body_is_split_between_memory_and_references() -> None:
@@ -293,10 +298,15 @@ def test_seed_files_keep_code_out_of_the_memory_files() -> None:
     assert set(files) == {
         "SOUL.md",
         "AGENTS.md",
-        library_store.DELIVERABLES_FILE,
+        library_store.DELIVERABLES_SKILL_FILE,
         "IDENTITY.md",
     }
     assert "```" not in files["SOUL.md"]
     assert "```" not in files["AGENTS.md"]
-    assert "const x = 1;" in files[library_store.DELIVERABLES_FILE]
-    assert library_store.DELIVERABLES_FILE in files["AGENTS.md"]
+    skill = files[library_store.DELIVERABLES_SKILL_FILE]
+    assert "const x = 1;" in skill
+    head = skill.splitlines()[:3]
+    assert head[0] == "---"
+    assert head[1] == "name: 人类学家 · 交付物"
+    assert "description: 产出" in head[2]
+    assert "人类学家 · 交付物" in files["AGENTS.md"]
