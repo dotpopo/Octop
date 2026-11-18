@@ -139,6 +139,57 @@ class TeamService:
             return []
         return [member.agent_id for member in members if member.agent_id]
 
+    def room_plan_for(self, thread_id: str | None) -> str:
+        """The team's dispatch order and handoffs, rendered with live names.
+
+        The plan is stored as agent ids, so a member renamed after the summon
+        still shows up under its current name.
+        """
+        if not thread_id:
+            return ""
+        from octop.infra.db.repos.thread_room_plan import RoomPlanRepo
+
+        try:
+            plan = RoomPlanRepo(self._repos.db).get(thread_id)
+        except Exception:
+            return ""
+        if plan is None or not plan.plan_text.strip():
+            return ""
+        return self._render_plan(plan.plan_text)
+
+    def _render_plan(self, raw: str) -> str:
+        import json
+
+        try:
+            data = json.loads(raw)
+        except (TypeError, ValueError):
+            return raw.strip()
+        if not isinstance(data, dict):
+            return raw.strip()
+
+        def name_of(agent_id: str) -> str:
+            row = self._repos.agent_repo.get(agent_id)
+            return str(row.name or agent_id) if row is not None else agent_id
+
+        order = [str(item) for item in data.get("order") or [] if item]
+        if not order:
+            return ""
+        lines = ["派工顺序：" + " → ".join(name_of(item) for item in order)]
+        handoffs = data.get("handoffs")
+        if isinstance(handoffs, list) and handoffs:
+            lines.append("")
+            lines.append("每位的产出交给谁：")
+            for hop in handoffs:
+                if not isinstance(hop, dict):
+                    continue
+                src = str(hop.get("from") or "")
+                dst = str(hop.get("to") or "")
+                artifact = str(hop.get("artifact") or "")
+                if not src or not dst:
+                    continue
+                lines.append(f"- {name_of(src)} → {name_of(dst)}（{artifact}）")
+        return "\n".join(lines)
+
     def _workspace(self, team_agent_id: str) -> Any | None:
         if self._workspace_for is None:
             return None

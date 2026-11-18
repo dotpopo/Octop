@@ -1703,11 +1703,11 @@ class GlobalProcessor:
         configurable = dict(request.get("configurable") or {})
         configurable["team_peers"] = list(allow)
         request["configurable"] = configurable
-        note = self._roster_note(allow, agent_id=agent_id)
+        note = self._roster_note(allow, agent_id=agent_id, thread_id=thread_id)
         if note:
             _append_turn_note(request, note)
 
-    def _roster_note(self, allow: list[str], *, agent_id: str) -> str:
+    def _roster_note(self, allow: list[str], *, agent_id: str, thread_id: str) -> str:
         """Name the summoned experts and say when to call them."""
         names: list[str] = []
         for member_id in allow:
@@ -1718,12 +1718,26 @@ class GlobalProcessor:
         if not names:
             return ""
         listed = "、".join(names)
-        return (
+        note = (
             f"[本轮说明]\n用户已经把 {listed} 召唤进本会话。"
             f"遇到这些专家更擅长的专业问题时，用 ask_agent 把任务交给他们"
             f"（写清目标、范围、交付格式），不要自己代答；"
             f"拿到他们的回答后再收口回答用户。"
         )
+        plan = self._room_plan(thread_id)
+        if plan:
+            note += f"\n\n这个团的分工与顺序：\n{plan}"
+        return note
+
+    def _room_plan(self, thread_id: str) -> str:
+        """The team's dispatch order and handoffs, if the room has a plan."""
+        getter = getattr(self.teams, "room_plan_for", None)
+        if not callable(getter):
+            return ""
+        try:
+            return str(getter(thread_id) or "").strip()
+        except Exception:
+            return ""
 
     async def _build_dashboard_request(
         self,

@@ -177,6 +177,14 @@ class TeamManager:
             return []
         return list(getter(thread_id) or [])
 
+    def room_plan_for(self, thread_id: str | None) -> str:
+        """The room's dispatch order and handoffs."""
+        teams = getattr(self._agent_manager, "teams", None)
+        getter = getattr(teams, "room_plan_for", None)
+        if not callable(getter):
+            return ""
+        return str(getter(thread_id) or "")
+
     # -- ask_agent session (member page) -------------------------------------
 
     async def prepare_peer_session(self, call: PeerCall) -> PeerSession | None:

@@ -35,6 +35,32 @@ interface Draft {
   source?: "ai" | "rules";
   candidates?: ExpertCandidate[];
   opening?: string;
+  /** Set when the draft came from a team template, so its plan is kept. */
+  templateId?: string;
+}
+
+/** The dispatch order and handoffs, expressed in agent ids. */
+function buildPlan(
+  prepared: { role: ComposedRole; agent: { agent_id: string; name: string } }[],
+  templateId: string,
+): {
+  template_id: string;
+  order: string[];
+  handoffs: { from: string; to: string; artifact: string }[];
+} {
+  const bySlug = new Map<string, string>();
+  prepared.forEach(({ role, agent }) => bySlug.set(role.slug, agent.agent_id));
+  const order = prepared.map(({ agent }) => agent.agent_id);
+  const handoffs = prepared
+    .map(({ role }) => {
+      const from = bySlug.get(role.slug);
+      const to = role.handoff_to ? bySlug.get(role.handoff_to) : undefined;
+      if (!from || !to) return null;
+      const artifact = (role.handoff || "").replace(/^.*·\s*/, "");
+      return { from, to, artifact };
+    })
+    .filter((hop): hop is { from: string; to: string; artifact: string } => hop !== null);
+  return { template_id: templateId, order, handoffs };
 }
 
 function toDraftRoles(roles: ComposedRole[]): ComposedRole[] {
@@ -170,6 +196,7 @@ export default function TeamSummonDialog({
       roles,
       leader: template.leader_slug,
       opening: template.opening || "",
+      templateId: template.id,
       candidates: labels.map((item) => ({
         slug: item.id,
         label: item.label?.zh || item.id,
@@ -345,11 +372,19 @@ export default function TeamSummonDialog({
       const settled = await Promise.allSettled(
         draft.roles.map((role) => expertAgentApi.ensure(role.slug, role.label)),
       );
-      const resolved = settled
-        .filter((item): item is PromiseFulfilledResult<{ agent_id: string; name: string }> =>
-          item.status === "fulfilled",
+      // Keep each role with its own agent: a role that failed to prepare must
+      // not shift the others, or the plan would point at the wrong member.
+      const prepared = settled
+        .map((item, index) =>
+          item.status === "fulfilled"
+            ? { role: draft.roles[index], agent: item.value }
+            : null,
         )
-        .map((item) => item.value);
+        .filter(
+          (item): item is { role: ComposedRole; agent: { agent_id: string; name: string } } =>
+            item !== null,
+        );
+      const resolved = prepared.map((item) => item.agent);
       if (resolved.length === 0) {
         message.error(t("chat.roster.teamSummonFailed"));
         return;
@@ -361,7 +396,11 @@ export default function TeamSummonDialog({
       }
       const agentIds = Array.from(new Set(resolved.map((item) => item.agent_id)));
       setPhase("summoning");
-      const result = await threadMembersApi.summonBatch(threadId, agentIds);
+      const result = await threadMembersApi.summonBatch(
+        threadId,
+        agentIds,
+        draft.templateId ? buildPlan(prepared, draft.templateId) : undefined,
+      );
       const names: Record<string, string> = {};
       for (const item of resolved) names[item.agent_id] = item.name;
       onSummoned([...result.added, ...result.skipped], names);

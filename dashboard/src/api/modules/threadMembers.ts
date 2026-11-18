@@ -33,14 +33,18 @@ export const threadMembersApi = {
       },
     ),
 
-  summonBatch: (threadId: string, agentIds: string[]) =>
+  summonBatch: (
+    threadId: string,
+    agentIds: string[],
+    plan?: { template_id: string; order: string[]; handoffs: { from: string; to: string; artifact: string }[] },
+  ) =>
     request<{
       added: ThreadMember[];
       skipped: ThreadMember[];
       failed: { id: string; code: string }[];
     }>(`/threads/${encodeURIComponent(threadId)}/members:batch`, {
       method: "POST",
-      body: JSON.stringify({ agent_ids: agentIds }),
+      body: JSON.stringify({ agent_ids: agentIds, ...(plan ? { plan } : {}) }),
     }),
 
   remove: (threadId: string, agentId: string) =>

@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field
 
 from octop.api.deps import current_user, get_server
 from octop.infra.db.repos.thread_members import RosterFull, ThreadMemberRepo
+from octop.infra.db.repos.thread_room_plan import RoomPlanRepo
 from octop.infra.db.repos.thread_room_state import MODE_DISPATCH, MODES, RoomStateRepo
 from octop.infra.errors import ErrorCode, OctopError
 
@@ -39,6 +40,11 @@ class PinBody(BaseModel):
 
 class BatchBody(BaseModel):
     agent_ids: list[str] = Field(min_length=1, max_length=ROSTER_MAX)
+    # The team template's dispatch order and handoffs, stored with the room so
+    # the agent works the team the way the template means it. Ids, not names:
+    # a member can be renamed after the summon.
+    plan: dict[str, Any] | None = None
+    template_id: str = ""
 
 
 class RoomStateBody(BaseModel):
@@ -182,6 +188,12 @@ async def summon_batch(
             failed.append({"id": agent_id, "code": exc.code.value})
             continue
         (skipped if already else added).append(member.to_api())
+    if body.plan:
+        RoomPlanRepo(_db(server)).set_plan(
+            thread_id,
+            template_id=body.template_id or "",
+            plan=body.plan,
+        )
     return {"added": added, "skipped": skipped, "failed": failed}
 
 
