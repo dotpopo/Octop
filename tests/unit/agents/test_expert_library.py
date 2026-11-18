@@ -156,3 +156,147 @@ def test_persona_seed_files_use_the_body(seeded: SqlitePool) -> None:
     assert "你写页面。" in files["SOUL.md"]
     assert "前端开发者" in files["IDENTITY.md"]
     assert "工程" in files["IDENTITY.md"]
+
+
+def test_the_body_is_split_between_memory_and_references() -> None:
+    body = "\n".join(
+        [
+            "# 人类学家",
+            "",
+            "你是人类学家。",
+            "",
+            "## 你的身份与记忆",
+            "- 角色：文化人类学家",
+            "",
+            "## 你的技术交付物",
+            "```python",
+            "print('map')",
+            "```",
+            "",
+            "## 你的工作流程",
+            "1. 先做田野调查",
+            "",
+            "## 你的成功指标",
+            "- 每个元素都有功能",
+        ]
+    )
+    soul, work, deliverables = library_store.split_persona(body)
+    assert "文化人类学家" in soul
+    assert "技术交付物" not in soul
+    assert "print('map')" not in soul
+    assert "田野调查" in work and "每个元素都有功能" in work
+    assert "print('map')" in deliverables
+
+
+def test_an_unexpected_layout_stays_whole() -> None:
+    body = "# 只有一段\n\n没有小标题的一段话。"
+    soul, work, deliverables = library_store.split_persona(body)
+    assert soul == body
+    assert work == "" and deliverables == ""
+
+
+def test_seed_files_keep_code_out_of_the_memory_files() -> None:
+    entry = {
+        "label": {"zh": "人类学家"},
+        "summary": {"zh": "文化体系"},
+        "department": {"zh": "学术研究"},
+        "slug": "academic-anthropologist",
+        "body": "\n".join(
+            [
+                "# 人类学家",
+                "## 你的身份与记忆",
+                "你是人类学家。",
+                "## 你的技术交付物",
+                "```js",
+                "const x = 1;",
+                "```",
+                "## 你的工作流程",
+                "先做田野调查。",
+                "## 你的成功指标",
+                "每个元素都有功能。",
+            ]
+        ),
+    }
+    files = dict(library_store.persona_seed_files(entry))
+    assert set(files) == {
+        "SOUL.md",
+        "AGENTS.md",
+        library_store.DELIVERABLES_FILE,
+        "IDENTITY.md",
+    }
+    assert "```" not in files["SOUL.md"]
+    assert "```" not in files["AGENTS.md"]
+    assert "const x = 1;" in files[library_store.DELIVERABLES_FILE]
+    assert library_store.DELIVERABLES_FILE in files["AGENTS.md"]
+
+
+def test_the_body_is_split_between_memory_and_references() -> None:
+    body = "\n".join(
+        [
+            "# 人类学家",
+            "",
+            "你是人类学家。",
+            "",
+            "## 你的身份与记忆",
+            "- 角色：文化人类学家",
+            "",
+            "## 你的技术交付物",
+            "```python",
+            "print('map')",
+            "```",
+            "",
+            "## 你的工作流程",
+            "1. 先做田野调查",
+            "",
+            "## 你的成功指标",
+            "- 每个元素都有功能",
+        ]
+    )
+    soul, work, deliverables = library_store.split_persona(body)
+    assert "文化人类学家" in soul
+    assert "技术交付物" not in soul
+    assert "print('map')" not in soul
+    assert "田野调查" in work and "每个元素都有功能" in work
+    assert "print('map')" in deliverables
+
+
+def test_an_unexpected_layout_stays_whole() -> None:
+    body = "# 只有一段\n\n没有小标题的一段话。"
+    soul, work, deliverables = library_store.split_persona(body)
+    assert soul == body
+    assert work == "" and deliverables == ""
+
+
+def test_seed_files_keep_code_out_of_the_memory_files() -> None:
+    entry = {
+        "label": {"zh": "人类学家"},
+        "summary": {"zh": "文化体系"},
+        "department": {"zh": "学术研究"},
+        "slug": "academic-anthropologist",
+        "body": "\n".join(
+            [
+                "# 人类学家",
+                "## 你的身份与记忆",
+                "你是人类学家。",
+                "## 你的技术交付物",
+                "```js",
+                "const x = 1;",
+                "```",
+                "## 你的工作流程",
+                "先做田野调查。",
+                "## 你的成功指标",
+                "每个元素都有功能。",
+            ]
+        ),
+    }
+    files = dict(library_store.persona_seed_files(entry))
+    assert set(files) == {
+        "SOUL.md",
+        "AGENTS.md",
+        library_store.DELIVERABLES_FILE,
+        "IDENTITY.md",
+    }
+    assert "```" not in files["SOUL.md"]
+    assert "```" not in files["AGENTS.md"]
+    assert "const x = 1;" in files[library_store.DELIVERABLES_FILE]
+    assert library_store.DELIVERABLES_FILE in files["AGENTS.md"]

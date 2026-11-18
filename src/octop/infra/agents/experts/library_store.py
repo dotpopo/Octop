@@ -270,13 +270,73 @@ def get_entry(db: DatabasePool, entry_id: str) -> dict[str, Any] | None:
 
 PROVENANCE = "> 初始人格来自 agency-agents-zh（MIT），可在工作区里直接改写。"
 
+# The upstream persona files carry five parts. Splitting them keeps the memory
+# files — read on every turn — free of the code samples, which are the bulkiest
+# part and are only needed while an artifact is being produced.
+_SECTION_BUCKETS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("deliverables", ("技术交付物", "Technical Deliverables")),
+    ("workflow", ("工作流程", "Workflow")),
+    ("metrics", ("成功指标", "Success Metrics")),
+)
+
+DELIVERABLES_FILE = "references/deliverables.md"
+
+
+def _bucket_of(title: str) -> str | None:
+    for bucket, needles in _SECTION_BUCKETS:
+        if any(needle in title for needle in needles):
+            return bucket
+    return None
+
+
+def split_persona(body: str) -> tuple[str, str, str]:
+    """Split a persona body into ``(soul, agents, deliverables)`` markdown.
+
+    A section that matches no bucket stays in ``soul``, so an unexpected layout
+    degrades to the whole file instead of losing text.
+    """
+    buckets: dict[str, list[str]] = {
+        "soul": [],
+        "workflow": [],
+        "metrics": [],
+        "deliverables": [],
+    }
+    title = ""
+    block: list[str] = []
+
+    def flush() -> None:
+        if not block:
+            return
+        text = "\n".join(block).strip()
+        if text:
+            buckets[_bucket_of(title) or "soul"].append(text)
+
+    for line in body.splitlines():
+        if line.startswith("## "):
+            flush()
+            title = line[3:].strip()
+            block = [line]
+        else:
+            block.append(line)
+    flush()
+
+    soul = "\n\n".join(buckets["soul"]).strip()
+    work = "\n\n".join(buckets["workflow"] + buckets["metrics"]).strip()
+    deliverables = "\n\n".join(buckets["deliverables"]).strip()
+    return soul, work, deliverables
+
 
 def persona_seed_files(entry: dict[str, Any]) -> tuple[tuple[str, str], ...]:
     """Workspace files for an agent created from a library role.
 
-    ``SOUL.md`` is the persona the model reads on every turn; ``IDENTITY.md`` is
-    the short card shown in the drawer. Both are ordinary editable files once
-    the agent exists — the library only supplies a starting point.
+    ``SOUL.md`` (persona and red lines) and ``AGENTS.md`` (workflow and success
+    metrics) are memory files the model reads every turn. Six and a half
+    thousand characters is the catalogue average and a quarter of that is
+    deliverable templates and code, so those go to
+    ``references/deliverables.md`` and are read when an artifact is produced.
+
+    Every file is an ordinary editable workspace file — the library only
+    supplies a starting point.
     """
     label = entry.get("label") or {}
     summary = entry.get("summary") or {}
@@ -287,7 +347,26 @@ def persona_seed_files(entry: dict[str, Any]) -> tuple[tuple[str, str], ...]:
         str(department.get("zh") or "") if isinstance(department, dict) else ""
     )
     body = str(entry.get("body") or "").strip()
-    soul = f"{body}\n\n{PROVENANCE}\n" if body else f"# {label_zh}\n\n{summary_zh}\n"
+
+    files: list[tuple[str, str]] = []
+    if not body:
+        files.append(("SOUL.md", f"# {label_zh}\n\n{summary_zh}\n\n{PROVENANCE}\n"))
+    else:
+        soul, work, deliverables = split_persona(body)
+        files.append(("SOUL.md", f"{soul or body}\n\n{PROVENANCE}\n"))
+        if work:
+            pointer = (
+                f"\n\n## 交付物模板\n产出具体交付物前先读 `{DELIVERABLES_FILE}`，"
+                "按里面的模板与代码示例来写，不要凭印象编。\n"
+                if deliverables
+                else ""
+            )
+            files.append(("AGENTS.md", f"# {label_zh} · 工作方式\n\n{work}{pointer}"))
+        if deliverables:
+            files.append(
+                (DELIVERABLES_FILE, f"# {label_zh} · 交付物与代码示例\n\n{deliverables}\n")
+            )
+
     identity = "\n".join(
         line
         for line in (
@@ -298,4 +377,5 @@ def persona_seed_files(entry: dict[str, Any]) -> tuple[tuple[str, str], ...]:
         )
         if line
     )
-    return (("SOUL.md", soul), ("IDENTITY.md", f"{identity}\n"))
+    files.append(("IDENTITY.md", f"{identity}\n"))
+    return tuple(files)

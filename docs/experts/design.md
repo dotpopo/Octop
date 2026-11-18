@@ -792,7 +792,7 @@ class TeamTemplate:
 | `department_key` / `department_zh` / `department_en` | TEXT | 部门三件套，用于筛选与展示 |
 | `label_zh` / `label_en` / `summary_zh` / `summary_en` | TEXT | 列表卡与详情用；upstream 只有中文时 `en` 回填中文 |
 | `search_text` | TEXT | 预拼的小写检索串（名称 + 简介 + 部门 + slug），避免每次查询拼字符串 |
-| `body` | TEXT | 人格正文；建专家时作为 `SOUL.md` 写入工作区 |
+| `body` | TEXT | 人格正文；建专家时按五段拆分：身份/使命/规则/风格进 `SOUL.md`，工作流程与成功指标进 `AGENTS.md`，技术交付物与代码示例进 `references/deliverables.md` |
 | `emoji` | TEXT | 列表头像兜底 |
 | `updated_at` | INTEGER | |
 
@@ -808,7 +808,7 @@ class TeamTemplate:
 | `GET /api/experts/library?q=&department=&limit=&offset=` | 分页检索，`limit` 上限 100 |
 | `GET /api/experts/library/departments` | 部门 + 计数，用于筛选器 |
 | `GET /api/experts/library/{entry_id:path}` | 详情，形状对齐内置专家（`file_contents` / `welcome_message` / `quick_prompts`），创建抽屉直接复用 |
-| `POST /api/agents/from-library/{entry_id:path}` | 建专家：人格写 `SOUL.md`、身份卡写 `IDENTITY.md`；`template_name` 记为 `library:<entry_id>`，列表能标"已创建" |
+| `POST /api/agents/from-library/{entry_id:path}` | 建专家：写 `SOUL.md` + `AGENTS.md` + `references/deliverables.md` + `IDENTITY.md`；`template_name` 记为 `library:<entry_id>`，列表能标"已创建"。代码示例不入每轮记忆，避免全量注入 |
 
 **`034_user_team_template.sql`** —— 我的模板（用户自己的编队）
 
