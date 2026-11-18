@@ -124,17 +124,17 @@ export default function TeamVerdictCard({ sections, speakerCount }: TeamVerdictC
           style={{
             display: "inline-flex",
             alignItems: "center",
-            gap: 3,
-            padding: "1px 4px",
+            gap: 4,
+            padding: "3px 6px",
             border: "none",
             borderRadius: 4,
             background: "transparent",
-            color: "var(--fn-text-tertiary)",
+            color: "var(--fn-text-secondary)",
             fontSize: 11,
             cursor: "pointer",
           }}
         >
-          {copied ? <Check size={11} /> : <Copy size={11} />}
+          {copied ? <Check size={12} /> : <Copy size={12} />}
           {copied ? t("chat.verdict.copied") : null}
         </button>
       </div>
@@ -194,13 +194,14 @@ export default function TeamVerdictCard({ sections, speakerCount }: TeamVerdictC
                     display: "inline-flex",
                     alignItems: "center",
                     gap: 4,
-                    marginTop: 2,
-                    padding: "2px 8px",
+                    marginTop: 6,
+                    padding: "3px 10px",
                     border: "1px solid var(--fn-border-secondary)",
                     borderRadius: 999,
                     background: "var(--fn-bg-secondary)",
                     color: "var(--fn-color-brand)",
-                    fontSize: 11,
+                    fontSize: 12,
+                    lineHeight: 1.6,
                     cursor: "pointer",
                   }}
                 >

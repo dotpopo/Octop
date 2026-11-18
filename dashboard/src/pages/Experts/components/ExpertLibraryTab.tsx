@@ -12,11 +12,21 @@ import {
 } from "../../../api/modules/expertLibrary";
 import { useAgent } from "../../../context/AgentContext";
 import { pickLocale } from "../../../utils/localizedText";
+import { pastelIconBackground } from "../../../utils/pastelIconBackground";
 import { apiErrorMessage } from "../../../utils/apiError";
 import styles from "../index.module.less";
 
 const PAGE_SIZE = 24;
 const TEMPLATE_PREFIX = "library:";
+
+/** Stable pastel per role, so the same role keeps the same chip between visits. */
+function tintFor(entryId: string): string {
+  let hash = 0;
+  for (let i = 0; i < entryId.length; i += 1) {
+    hash = (hash * 31 + entryId.charCodeAt(i)) % 9973;
+  }
+  return pastelIconBackground(null, hash % 8);
+}
 
 interface ExpertLibraryTabProps {
   lang: "zh" | "en";
@@ -172,20 +182,25 @@ export default function ExpertLibraryTab({ lang, onCreate }: ExpertLibraryTabPro
                 background: "var(--fn-bg-primary)",
               }}
             >
+              {/* The upstream emoji renders as tofu in some fonts, so the
+                  chip falls back to the role's first character. */}
               <span
                 aria-hidden
                 style={{
                   width: 28,
                   height: 28,
+                  flex: "0 0 28px",
                   borderRadius: 8,
                   display: "inline-flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  background: "var(--fn-bg-secondary)",
-                  fontSize: 15,
+                  background: tintFor(entry.entry_id),
+                  color: "#334155",
+                  fontSize: 13,
+                  fontWeight: 600,
                 }}
               >
-                {entry.emoji || pickLocale(entry.label, lang).slice(0, 1)}
+                {pickLocale(entry.label, lang).slice(0, 1)}
               </span>
               <div style={{ minWidth: 0, flex: 1 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
