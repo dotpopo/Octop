@@ -21,6 +21,10 @@ class TeamTemplate:
     handoffs: tuple[tuple[str, str, str], ...]
     cost_tier: int
     source: str
+    # What the user would type to start this team. Filled from the upstream
+    # example's scenario so summoning a template leaves a ready-to-send brief in
+    # the composer instead of an empty box.
+    opening: str = ""
 
     def all_slugs(self) -> tuple[str, ...]:
         return (self.leader_slug, *self.member_slugs)
@@ -43,6 +47,7 @@ class TeamTemplate:
             ],
             "cost_tier": self.cost_tier,
             "source": self.source,
+            "opening": self.opening,
         }
 
 
@@ -88,6 +93,7 @@ TEMPLATES: tuple[TeamTemplate, ...] = (
         ),
         cost_tier=3,
         source="examples/workflow-startup-mvp.md",
+        opening="我们要做一个 SaaS MVP（团队回顾工具），4 周内上线：能注册、有核心功能、有一个落地页。先拆范围再动手。",
     ),
     TeamTemplate(
         id="landing-sprint",
@@ -102,6 +108,7 @@ TEMPLATES: tuple[TeamTemplate, ...] = (
         ),
         cost_tier=2,
         source="examples/workflow-landing-page.md",
+        opening="给新产品做一个落地页，今天上线：要好看、能转化，先定信息层次再动手。",
     ),
     TeamTemplate(
         id="xhs-launch",
@@ -120,6 +127,7 @@ TEMPLATES: tuple[TeamTemplate, ...] = (
         ),
         cost_tier=2,
         source="examples/workflow-xiaohongshu-launch.md",
+        opening="新消费品牌在小红书做第一波种草，预算有限，2 周内从策略到执行到复盘。",
     ),
     TeamTemplate(
         id="pre-launch",
@@ -151,6 +159,7 @@ TEMPLATES: tuple[TeamTemplate, ...] = (
         ),
         cost_tier=1,
         source="examples/workflow-book-chapter.md",
+        opening="把一堆语音笔记和零散材料，写成一篇有主张的第一人称长文，保留我的语气。",
     ),
     TeamTemplate(
         id="exec-team",
@@ -190,6 +199,52 @@ TEMPLATES: tuple[TeamTemplate, ...] = (
         ),
         cost_tier=2,
         source="strategy/playbooks/phase-6-operations.md",
+    ),
+    TeamTemplate(
+        id="enterprise-delivery",
+        label={"zh": "企业功能交付", "en": "Enterprise feature delivery"},
+        scene="合规多、跨团队的功能：拆需求、定边界、过安全、留验收证据",
+        leader_slug="project-manager-senior",
+        member_slugs=(
+            "software-architect",
+            "frontend-developer",
+            "security-engineer",
+            "evidence-collector",
+            "reality-checker",
+        ),
+        handoffs=(
+            ("project-manager-senior", "software-architect", "需求与范围"),
+            ("software-architect", "frontend-developer", "接口与边界"),
+            ("frontend-developer", "security-engineer", "实现与攻击面"),
+            ("security-engineer", "evidence-collector", "风险与合规清单"),
+            ("evidence-collector", "reality-checker", "验收证据"),
+        ),
+        cost_tier=3,
+        source="strategy/runbooks/scenario-enterprise-feature.md",
+        opening="要交付一个合规要求多的企业功能，跨团队协作。先拆需求与范围，再过安全与合规，最后留齐验收证据。",
+    ),
+    TeamTemplate(
+        id="incident-response",
+        label={"zh": "故障响应", "en": "Incident response"},
+        scene="线上出事：先止血定级，再定位根因，最后出复盘",
+        leader_slug="ops-engineer",
+        member_slugs=(
+            "software-architect",
+            "frontend-developer",
+            "security-engineer",
+            "evidence-collector",
+            "reality-checker",
+        ),
+        handoffs=(
+            ("ops-engineer", "software-architect", "现场与时间线"),
+            ("software-architect", "frontend-developer", "可疑变更与调用链"),
+            ("frontend-developer", "evidence-collector", "复现步骤与日志"),
+            ("evidence-collector", "security-engineer", "数据与权限影响"),
+            ("security-engineer", "reality-checker", "风险结论"),
+        ),
+        cost_tier=3,
+        source="strategy/runbooks/scenario-incident-response.md",
+        opening="线上出故障了：先定级止血，再定位根因，最后出复盘。",
     ),
 )
 

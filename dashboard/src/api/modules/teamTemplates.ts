@@ -15,6 +15,8 @@ export interface TeamTemplate {
   handoffs: { from: string; to: string; artifact: string }[];
   cost_tier: string;
   source: string;
+  /** Ready-to-send brief for this team; empty when the template has none. */
+  opening?: string;
 }
 
 export interface ComposedRole {

@@ -7,6 +7,7 @@ const h = vi.hoisted(() => {
       id: "arch-review",
       label: { zh: "技术方案评审", en: "Architecture review" },
       scene: "定架构",
+      opening: "评审这套架构，先找坑。",
       leader_slug: "software-architect",
       member_slugs: ["software-architect", "frontend-developer", "security-engineer"],
       handoffs: [
@@ -281,6 +282,41 @@ describe("TeamSummonDialog", () => {
     await act(async () => {
       release({ added: [{ agent_id: "agt_a" }], skipped: [], failed: [] });
     });
+  });
+
+  it("leaves the template brief in the composer after summoning", async () => {
+    h.ensure.mockImplementation((slug: string) =>
+      Promise.resolve({ agent_id: `agt_${slug}`, name: slug }),
+    );
+    h.summonBatch.mockResolvedValue({
+      added: [{ agent_id: "agt_a" }],
+      skipped: [],
+      failed: [],
+    });
+    const seen: string[] = [];
+    const onPrefill = (event: Event) => {
+      seen.push((event as CustomEvent<{ text: string }>).detail.text);
+    };
+    window.addEventListener("octop:composer-prefill", onPrefill);
+    render(
+      <TeamSummonDialog
+        open
+        threadId="thr_1"
+        agentId="agt_host"
+        onClose={() => {}}
+        onSummoned={() => {}}
+      />,
+    );
+    const card = await screen.findByText("技术方案评审");
+    await act(async () => {
+      fireEvent.click(card);
+    });
+    const confirm = await screen.findByRole("button", { name: /召唤这个团/ });
+    await act(async () => {
+      fireEvent.click(confirm);
+    });
+    window.removeEventListener("octop:composer-prefill", onPrefill);
+    expect(seen).toEqual(["评审这套架构，先找坑。"]);
   });
 
   it("says so when every expert was already in the room", async () => {

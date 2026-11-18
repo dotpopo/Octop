@@ -33,9 +33,12 @@ def test_handoffs_only_reference_team_members() -> None:
 def test_template_ids_are_unique_and_cost_is_bounded() -> None:
     ids = [template.id for template in TEMPLATES]
     assert len(ids) == len(set(ids))
-    assert len(ids) == 8
     for template in TEMPLATES:
         assert 1 <= template.cost_tier <= 3
+        # Every template names where it came from, so a wrong roster can be
+        # traced back to the upstream playbook or runbook.
+        assert template.source
+        assert template.label["zh"] and template.label["en"]
 
 
 def test_templates_expose_only_in_team_handoffs() -> None:

@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, Save, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { message } from "@/utils/antdMessage";
+import { requestComposerPrefill } from "../utils/composerPrefill";
 import { threadMembersApi, type ThreadMember } from "../../../api/modules/threadMembers";
 import {
   expertAgentApi,
@@ -33,6 +34,7 @@ interface Draft {
   leader?: string;
   source?: "ai" | "rules";
   candidates?: ExpertCandidate[];
+  opening?: string;
 }
 
 function toDraftRoles(roles: ComposedRole[]): ComposedRole[] {
@@ -167,6 +169,7 @@ export default function TeamSummonDialog({
       reason: template.scene,
       roles,
       leader: template.leader_slug,
+      opening: template.opening || "",
       candidates: labels.map((item) => ({
         slug: item.id,
         label: item.label?.zh || item.id,
@@ -362,6 +365,9 @@ export default function TeamSummonDialog({
       const names: Record<string, string> = {};
       for (const item of resolved) names[item.agent_id] = item.name;
       onSummoned([...result.added, ...result.skipped], names);
+      // Leave the user with the brief instead of an empty box: the template
+      // already knows what this team is for.
+      if (draft.opening) requestComposerPrefill(draft.opening);
       if (result.failed.length) {
         message.warning(t("chat.roster.teamPartialFailed", { count: result.failed.length }));
       } else if (result.added.length === 0) {
