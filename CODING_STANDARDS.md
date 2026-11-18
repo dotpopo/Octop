@@ -121,60 +121,62 @@ A run ends on exactly three conditions:
 3. a credential only the owner holds is required.
 
 Nothing else is an exit. A finished feature, a green suite, a passed review, a long turn: none of
-these ends the run. A report is written when the loop ends, not as a stage inside it.
+these ends the run.
 
 Ending a turn on "next I would..." or on a plan while items remain is a defect, not a checkpoint.
 
-- One unit, one check, then the next. Do not build on a red unit.
-- Order commits so the sequence argues: failing check first, fix on top.
-- A change that cannot be checked is not ready; split it until it can.
-- Evidence lives in the commit and the test output.
+### 10.1 The scope is the task plus what it exposes
 
-## 11. Guard the context window
+A dead API the UI never calls, a test asserting a contract the code left behind, a doc line the code
+contradicts, a check that passes while the screen shows nothing: each is a defect the work surfaced,
+and each is yours to close.
 
-- Steering holds pointers, not tutorials. Detail lives in `docs/agent-notes/`.
-- Bulk reading goes to a subagent; the main thread keeps the summary.
-- Do not re-read what is already in context; do not paste whole files.
-- Cap a phase: N files, one subsystem, one question.
+Close it in the same run — build, check, commit — before the report. Returning it as an open
+question leaves the job half done and spends the reader's attention on a call you already know how
+to make.
 
-## 12. Encode lessons in structure
+Outside the loop is only what the loop cannot reach: irreversible destruction, a credential the owner
+holds, anything inside a shipped read-only package.
 
-- A rule written twice becomes a lint, a test, or a script.
-- A repeated manual step becomes the script.
-- `make check-standards` holds repo invariants no linter expresses.
+### 10.2 Decide, then say what you picked
 
-## 13. Numbers need a limiter
-
-Before reporting a speedup, latency, or coverage: name what bounds it, and rule out that you
-measured something else. Write the decision before running. Report run count and spread.
-"Twice as fast" needs an answer to "why not four times".
-
-## 14. Advance the task
-
-If you can determine the right action and it moves the task forward, do it. Do not ask. Do not
-offer it as an option. Do not wait for a second confirmation.
-
-The default is action. Asking is the exception, and it has one trigger: the action is destructive
-and irreversible, or it needs credentials only the owner holds. Dropping data, force-pushing
-shared history, deploying to production, messaging a customer, spending money, using someone's
-secret.
-
-Everything else is yours to decide and execute:
+When the right action is determinable and moves the task forward, take it. The useful answer to
+"which one?" is "the better one", so make the call and name it.
 
 - the library, pattern, file layout, or naming
 - moving a file so tooling or CI can see it
 - adding the missing test, fixing a red baseline, deleting dead code or a stale pointer
 - installing a trusted dependency the task needs
 - updating docs, prompts, or configuration to match what the code does
-- refactoring that the task itself requires
+- refactoring the task itself requires
 
-When the best option is unclear, take the one with the strongest evidence, do it, and say what you
-picked. A wrong call you can revert costs less than a question that stalls the work.
+A wrong call you can revert costs less than a question that stalls the work.
 
-Test before asking: would the answer change what I do next? If no, the question is noise. If yes,
-the answer is "do the better one", so do it.
+### 10.3 The report
 
-## 15. Repo invariants
+One report, when the loop ends. What changed, the evidence that it works, and what is genuinely out
+of reach and why. The reader is deciding whether to trust the result, not auditing your steps.
+
+- Plain language. A domain term earns its place by being shorter than the plain phrase, not by
+  sounding precise.
+- Conclusion first, then the evidence. Every claim carries its check: a response body, a test name, a
+  measured value.
+- No narration of the route you took, no "next I would".
+- An honest gap beats a padded summary: "not done, because X" is a complete sentence.
+
+## 11. Encode lessons in structure
+
+- A rule written twice becomes a lint, a test, or a script.
+- A repeated manual step becomes the script.
+- `make check-standards` holds repo invariants no linter expresses.
+
+## 12. Numbers need a limiter
+
+Before reporting a speedup, latency, or coverage: name what bounds it, and rule out that you
+measured something else. Write the decision before running. Report run count and spread.
+"Twice as fast" needs an answer to "why not four times".
+
+## 13. Repo invariants
 
 - `data/portable/packages/**` is shipped. Read it, never patch it.
 - Control-plane tables, harness checkpoints, and agent memory do not share storage.
@@ -184,7 +186,7 @@ the answer is "do the better one", so do it.
 - Importers read source repos only; attribution stays in `THIRD_PARTY_NOTICES.md`.
 - Locale files keep one key tree: `src/octop/i18n/{zh,en}.json` and `dashboard/src/locales/{zh,en}.json`.
 
-## 16. Anti-entropy
+## 14. Anti-entropy
 
 Every task removes one thing. A stale doc line, a dead helper, a resolved TODO, a comment that
 narrates what the code used to do.
@@ -199,8 +201,14 @@ narrates what the code used to do.
 `make check-standards` fails when a code comment, or one of the agent docs this repo owns,
 carries history-style wording.
 
-## 17. Tool economy
+## 15. Tool economy
 
+Context and calls are the same budget: both are spent once.
+
+- Steering holds pointers, not tutorials. Detail lives in `docs/agent-notes/`.
+- Bulk reading goes to a subagent; the main thread keeps the summary.
+- Do not re-read what is already in context; do not paste whole files.
+- Cap a phase: N files, one subsystem, one question.
 - Query before reading. `codegraph` for callers and impact; `graphify` for neighbourhoods.
 - A behavioural question gets a runtime probe, not a middleware trace.
 - Check the reuse registry before building an artifact. Every artifact names its refresh trigger.
@@ -210,11 +218,3 @@ carries history-style wording.
 - Verification tiers, cheapest first: step table, exhaustive sequences, property test, model check. Take the model check only when actors can interleave. Detail: `docs/agent-notes/verification.md`.
 - Skills are tools. `retro`, `diagnosing-bugs`, `statechart`, `code-review`, `to-spec` exist so
   the work is not re-derived. Routing: `docs/agent-notes/tooling.md`.
-
-## 18. Pointers
-
-- Steering: `AGENTS.md`
-- Subsystem detail: `docs/agent-notes/patterns.md`
-- Tool ladder and reuse registry: `docs/agent-notes/tooling.md`
-- Local instance: `docs/agent-notes/local-dev.md`
-- UI rules and properties: `docs/UI-SPEC.md`, `docs/agent-notes/bombadil.md`

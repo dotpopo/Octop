@@ -17,6 +17,7 @@ Steering for coding agents. Deliberately short: it sits in every context window.
 6. **Verify the artifact, not the exit code.** Read the response, the trace, the rendered DOM, the row. "It compiles" and "the command returned 0" are not evidence.
 7. **Advance in verifiable units.** One unit, one check, then the next. Do not build on a red unit.
 8. **Encode repeated lessons as checks.** A rule you have written twice becomes a script, a lint, or a test, and the paragraph gets deleted.
+9. **Close what the work exposes.** A dead API, a test against an old contract, a doc line the code contradicts: each is part of the task, not a question for the reader. Fix it, re-verify, and it never reaches the report. Detail: `CODING_STANDARDS.md` §10.1.
 
 ## 2. What this is
 
@@ -137,7 +138,7 @@ Git hooks run `make all` plus a dashboard build on every commit. Do not bypass t
 3. **Build the smallest unit.** One seam, one commit, one check.
 4. **Run the bar.** `make all`, or the target's commands directly when the shell has no make. Read the output, not the status code.
 5. **Commit the sequence.** Failing check first, fix on top, where practical. Each commit lands on its own.
-6. **Keep running.** A milestone is not a stopping point. Finish the unit, commit it, take the next open item from the task list, repeat. The run ends when the list is empty and the checks are green. Evidence lives in the commit and the test output, so a report is a by-product, never a stage. Stop early only for irreversible destruction or a credential you do not hold.
+6. **Keep running.** A milestone is not a stopping point. Finish the unit, commit it, take the next open item from the task list, repeat. The list ends when the scope is done — and the scope is the task plus every defect it exposed. Evidence lives in the commit and the test output, so a report is a by-product, never a stage. Stop early only for irreversible destruction or a credential you do not hold.
 
 ### Branching
 
@@ -152,5 +153,6 @@ hotfix/* ──PR──► main (+ tag) and ──PR──► develop
 
 - Chinese with the user. Cite code as `path:line`.
 - Conclusion first, then the evidence. Complete sentences.
+- Plain language: the reader acts on the result, they do not audit the route. A domain word stays only when it is shorter than the plain phrase.
 - Every claim carries its evidence or its label: measured, inferred, guess.
 - Say which command you ran and what it printed. Never present an unrun check as passed.
