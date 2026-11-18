@@ -1538,7 +1538,10 @@
       "teamSaved": "Saved \"{{name}}\"",
       "teamSaveFailed": "Could not save the template",
       "teamDeleteTemplate": "Delete template",
-      "teamDeleteFailed": "Could not delete the template"
+      "teamDeleteFailed": "Could not delete the template",
+      "teamNeedThread": "Send one message first, then summon the team",
+      "teamPreparing": "Preparing experts…",
+      "teamSummoning": "Summoning…"
     },
     "goal": {
       "phaseActive": "ACTIVE",

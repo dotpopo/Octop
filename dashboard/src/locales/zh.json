@@ -1538,7 +1538,10 @@
       "teamSaved": "已保存「{{name}}」",
       "teamSaveFailed": "保存模板失败",
       "teamDeleteTemplate": "删除模板",
-      "teamDeleteFailed": "删除模板失败"
+      "teamDeleteFailed": "删除模板失败",
+      "teamNeedThread": "先发一条消息，就能把这个团召唤进来",
+      "teamPreparing": "正在准备专家…",
+      "teamSummoning": "正在召唤…"
     },
     "goal": {
       "phaseActive": "进行中",

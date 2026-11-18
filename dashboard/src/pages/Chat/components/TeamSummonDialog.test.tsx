@@ -224,6 +224,65 @@ describe("TeamSummonDialog", () => {
     ]);
   });
 
+  it("disables confirm and explains why when the chat has no thread yet", async () => {
+    render(
+      <TeamSummonDialog
+        open
+        threadId={null}
+        agentId="agt_host"
+        onClose={() => {}}
+        onSummoned={() => {}}
+      />,
+    );
+    const card = await screen.findByText("技术方案评审");
+    await act(async () => {
+      fireEvent.click(card);
+    });
+    const confirm = await screen.findByRole("button", { name: /召唤这个团/ });
+    await act(async () => {
+      fireEvent.click(confirm);
+    });
+    expect(h.toast.info).toHaveBeenCalledWith("chat.roster.teamNeedThread");
+    expect(h.ensure).not.toHaveBeenCalled();
+    expect(h.summonBatch).not.toHaveBeenCalled();
+  });
+
+  it("shows progress on the button while summoning", async () => {
+    h.ensure.mockImplementation((slug: string) =>
+      Promise.resolve({ agent_id: `agt_${slug}`, name: slug }),
+    );
+    let release: (value: unknown) => void = () => {};
+    h.summonBatch.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          release = resolve;
+        }),
+    );
+    render(
+      <TeamSummonDialog
+        open
+        threadId="thr_1"
+        agentId="agt_host"
+        onClose={() => {}}
+        onSummoned={() => {}}
+      />,
+    );
+    const card = await screen.findByText("技术方案评审");
+    await act(async () => {
+      fireEvent.click(card);
+    });
+    const confirm = await screen.findByRole("button", { name: /召唤这个团/ });
+    await act(async () => {
+      fireEvent.click(confirm);
+    });
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /chat\.roster\.teamSummoning/ })).toBeTruthy(),
+    );
+    await act(async () => {
+      release({ added: [{ agent_id: "agt_a" }], skipped: [], failed: [] });
+    });
+  });
+
   it("says so when every expert was already in the room", async () => {
     h.ensure.mockImplementation((slug: string) =>
       Promise.resolve({ agent_id: `agt_${slug}`, name: slug }),

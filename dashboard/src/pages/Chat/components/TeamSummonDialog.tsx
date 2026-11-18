@@ -71,6 +71,7 @@ export default function TeamSummonDialog({
   const [composing, setComposing] = useState(false);
   const [refining, setRefining] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [phase, setPhase] = useState<"idle" | "preparing" | "summoning">("idle");
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState("");
   const [savingName, setSavingName] = useState<string | null>(null);
@@ -328,13 +329,35 @@ export default function TeamSummonDialog({
   };
 
   const confirm = async () => {
-    if (!draft || !threadId || draft.roles.length === 0) return;
+    if (!draft || draft.roles.length === 0) return;
+    // The roster lives on a thread. In a brand-new chat there is no id yet, and
+    // returning silently is what made the button look dead.
+    if (!threadId) {
+      message.info(t("chat.roster.teamNeedThread"));
+      return;
+    }
     setConfirming(true);
+    setPhase("preparing");
     try {
-      const resolved = await Promise.all(
+      const settled = await Promise.allSettled(
         draft.roles.map((role) => expertAgentApi.ensure(role.slug, role.label)),
       );
+      const resolved = settled
+        .filter((item): item is PromiseFulfilledResult<{ agent_id: string; name: string }> =>
+          item.status === "fulfilled",
+        )
+        .map((item) => item.value);
+      if (resolved.length === 0) {
+        message.error(t("chat.roster.teamSummonFailed"));
+        return;
+      }
+      const missing = settled.length - resolved.length;
+      if (missing > 0) {
+        // Say who could not be prepared, but bring the rest of the team in.
+        message.warning(t("chat.roster.teamPartialFailed", { count: missing }));
+      }
       const agentIds = Array.from(new Set(resolved.map((item) => item.agent_id)));
+      setPhase("summoning");
       const result = await threadMembersApi.summonBatch(threadId, agentIds);
       const names: Record<string, string> = {};
       for (const item of resolved) names[item.agent_id] = item.name;
@@ -353,6 +376,7 @@ export default function TeamSummonDialog({
       message.error(t("chat.roster.teamSummonFailed"));
     } finally {
       setConfirming(false);
+      setPhase("idle");
     }
   };
 
@@ -702,8 +726,18 @@ export default function TeamSummonDialog({
             <Button onClick={() => setDraft(null)} disabled={confirming}>
               {t("chat.roster.teamBack")}
             </Button>
-            <Button type="primary" loading={confirming} onClick={() => void confirm()}>
-              {t("chat.roster.teamConfirm")}
+            <Button
+              type="primary"
+              loading={confirming}
+              disabled={confirming}
+              onClick={() => void confirm()}
+              title={!threadId ? t("chat.roster.teamNeedThread") : undefined}
+            >
+              {confirming
+                ? phase === "preparing"
+                  ? t("chat.roster.teamPreparing")
+                  : t("chat.roster.teamSummoning")
+                : t("chat.roster.teamConfirm")}
             </Button>
           </div>
         </div>
