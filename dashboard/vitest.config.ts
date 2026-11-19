@@ -25,6 +25,11 @@ export default defineConfig({
     css: false,
     include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
     pool: "threads",
+    // A full run starts a jsdom environment per file, and four cores cannot
+    // do that and the tests themselves at the same speed. The five-second
+    // default left interactive tests timing out under load, so the budget
+    // is generous here: a test that needs more than this is stuck, not slow.
+    testTimeout: 20000,
     coverage: {
       provider: "v8",
       reporter: ["text", "html"],
