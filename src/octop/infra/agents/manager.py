@@ -775,15 +775,22 @@ class AgentManager:
         return own + rest
 
     def _instance_owner_id(self) -> int | None:
-        """The first admin — the account that set the instance up."""
+        """The account that set the instance up: the lowest-id admin.
+
+        ``user_repo.list()`` orders by username, which puts the owner
+        wherever the alphabet says. The owner is whoever created the
+        instance, and the id is what records that.
+        """
         try:
             users = self._repos.user_repo.list()
         except Exception:
             return None
-        for user in users:
-            if str(getattr(user, "role", "") or "") == "admin":
-                return int(user.id)
-        return None
+        admins = [
+            int(user.id)
+            for user in users
+            if str(getattr(user, "role", "") or "") == "admin"
+        ]
+        return min(admins) if admins else None
 
     def loaded_agent_count(self) -> int:
         """真正加载到 harness 里的 agent 数。

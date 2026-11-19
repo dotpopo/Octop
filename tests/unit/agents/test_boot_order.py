@@ -81,6 +81,16 @@ def test_the_order_is_stable_without_an_admin() -> None:
     assert [row.agent_id for row in manager._boot_order()] == ["a", "b"]
 
 
+def test_the_lowest_admin_is_the_owner() -> None:
+    """The owner is whoever created the instance, not whoever sorts first."""
+    manager = _manager(
+        [_Agent("other", 7), _Agent("own", 3)],
+        [_User(7, "admin"), _User(3, "admin"), _User(9, "user")],
+    )
+    # User 3 is the owner (lowest admin id), so its agent boots first.
+    assert [row.agent_id for row in manager._boot_order()] == ["own", "other"]
+
+
 def test_a_broken_user_repo_does_not_break_the_boot() -> None:
     manager = _manager([_Agent("a", 7)], [_User(1, "admin")])
 
