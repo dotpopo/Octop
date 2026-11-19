@@ -171,12 +171,29 @@ def _chat_model(server: Any, agent_id: str) -> Any:
     return getter(ref) if callable(getter) else None
 
 
+def _host_model(server: Any) -> Any:
+    """The instance's default model, used when the lead has none of its own."""
+    registry = getattr(server.app_runtime, "agent_registry", None)
+    factory = getattr(registry, "host_models", None)
+    getter = getattr(factory, "get", None)
+    if not callable(getter):
+        return None
+    try:
+        return getter("auto")
+    except Exception:
+        logger.warning("smart compose: no default model", exc_info=True)
+        return None
+
+
 class ComposeBody(BaseModel):
     text: str = Field(min_length=1, max_length=400)
     agent_id: str | None = Field(
         default=None,
         description="Lead whose model composes the team; omit to use the keyword table.",
     )
+    # "intent": the keyword table, milliseconds. "smart": search the whole
+    # library and let the model choose — slower, and the user asks for it.
+    mode: str = Field(default="intent", pattern="^(intent|smart)$")
 
 
 @router.post("/teams/compose", summary="Suggest a team from one sentence")
@@ -189,6 +206,8 @@ async def compose_team(
     catalog = server.expert_catalog
     if catalog is None:
         raise OctopError(ErrorCode.INTERNAL_ERROR, "expert catalog unavailable")
+    if body.mode == "smart":
+        return await _compose_smart(body, server)
     if body.agent_id:
         try:
             llm = _chat_model(server, body.agent_id)
@@ -200,6 +219,35 @@ async def compose_team(
         except Exception:
             logger.warning("ai compose failed, using the keyword table", exc_info=True)
     return compose(body.text, catalog)
+
+
+async def _compose_smart(body: ComposeBody, server: Any) -> dict[str, Any]:
+    """The smart path: search the whole library, then let the model choose.
+
+    It needs a model. The lead's own model is the right one, but the lead
+    often has none — most experts do not pick a default — and then the
+    instance's default model does the job. Only when the instance has no
+    usable model at all does the caller get the keyword draft instead of an
+    error: the user asked for a team, and a slower team still beats no team.
+    """
+    from octop.infra.agents.teams.smart_composer import compose_from_library
+
+    llm = None
+    if body.agent_id:
+        try:
+            llm = _chat_model(server, body.agent_id)
+        except Exception:
+            logger.warning("smart compose: no model for lead", exc_info=True)
+    if llm is None:
+        llm = _host_model(server)
+    if llm is None:
+        logger.info("smart compose unavailable, using the keyword table")
+        return compose(body.text, server.expert_catalog)
+    try:
+        return await compose_from_library(body.text, server.services.db, llm)
+    except Exception:
+        logger.warning("smart compose failed, using the keyword table", exc_info=True)
+        return compose(body.text, server.expert_catalog)
 
 
 _COMPOSE_CACHE_TTL_S = 600.0
@@ -239,10 +287,20 @@ async def _compose_frames(body: ComposeBody, server: Any) -> AsyncIterator[str]:
     The keyword draft arrives in milliseconds, so the card is usable while the
     lead's model is still thinking. When the refined draft lands it replaces
     the placeholder — the caller only swaps if the user has not edited it.
+
+    The smart mode is different: it searches the library and waits for the
+    model, so there is nothing useful to show first. It sends a "searching"
+    frame so the caller can say what is happening instead of looking stuck.
     """
     catalog = server.expert_catalog
     if catalog is None:
         yield _sse("error", {"message": "expert catalog unavailable"})
+        return
+    if body.mode == "smart":
+        yield _sse("searching", {"mode": "smart"})
+        draft = await _compose_smart(body, server)
+        yield _sse("draft", draft)
+        yield _sse("done", {"refined": True})
         return
     draft = compose(body.text, catalog)
     yield _sse("draft", draft)

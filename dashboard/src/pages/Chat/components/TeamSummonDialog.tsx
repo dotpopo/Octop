@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button, Input, Modal, Popover, Spin } from "antd";
-import { ArrowDown, ArrowUp, Save, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Save, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { message } from "@/utils/antdMessage";
@@ -11,12 +11,27 @@ import {
   expertLabelsApi,
   myTeamTemplatesApi,
   teamTemplatesApi,
+  type ComposeMode,
   type ComposedRole,
   type ExpertCandidate,
   type ExpertLabel,
   type SavedTeamTemplate,
   type TeamTemplate,
 } from "../../../api/modules/teamTemplates";
+
+/** The two ways to get a team, and what each one costs. */
+const MODES: { id: ComposeMode; label: string; hint: string }[] = [
+  {
+    id: "intent",
+    label: "chat.roster.teamModeIntent",
+    hint: "chat.roster.teamIntentHint",
+  },
+  {
+    id: "smart",
+    label: "chat.roster.teamModeSmart",
+    hint: "chat.roster.teamSmartHint",
+  },
+];
 
 interface TeamSummonDialogProps {
   open: boolean;
@@ -32,6 +47,8 @@ interface Draft {
   reason: string;
   roles: ComposedRole[];
   leader?: string;
+  /** How the draft was produced; "library" means the smart path. */
+  kind?: string;
   source?: "ai" | "rules";
   candidates?: ExpertCandidate[];
   opening?: string;
@@ -103,6 +120,8 @@ export default function TeamSummonDialog({
   const [text, setText] = useState("");
   const [composing, setComposing] = useState(false);
   const [refining, setRefining] = useState(false);
+  const [composeMode, setComposeMode] = useState<ComposeMode>("intent");
+  const [searching, setSearching] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [phase, setPhase] = useState<"idle" | "preparing" | "summoning">("idle");
   const [editingTitle, setEditingTitle] = useState(false);
@@ -232,8 +251,10 @@ export default function TeamSummonDialog({
     composeAbort.current?.abort();
     setComposing(true);
     setRefining(true);
+    setSearching(composeMode === "smart");
     editedRef.current = false;
     const controller = teamTemplatesApi.composeStream(query, agentId, {
+      onSearching: () => setSearching(true),
       onDraft: (result) => {
         setComposing(false);
         setDraft({
@@ -242,6 +263,7 @@ export default function TeamSummonDialog({
           reason: result.reason ?? "",
           roles: toDraftRoles(result.roles),
           leader: result.leader ?? result.roles[0]?.slug,
+          kind: result.kind,
           source: result.composed_by,
           candidates: result.candidates,
         });
@@ -254,6 +276,7 @@ export default function TeamSummonDialog({
           reason: result.reason ?? "",
           roles: toDraftRoles(result.roles),
           leader: result.leader ?? result.roles[0]?.slug,
+          kind: result.kind,
           source: result.composed_by,
           candidates: result.candidates,
         });
@@ -261,8 +284,9 @@ export default function TeamSummonDialog({
       onDone: () => {
         setComposing(false);
         setRefining(false);
+        setSearching(false);
       },
-    });
+    }, composeMode);
     composeAbort.current = controller;
   };
 
@@ -727,13 +751,28 @@ export default function TeamSummonDialog({
             {t("chat.roster.teamCost", { count: draft.roles.length })}
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            {draft.source ? (
+            {searching ? (
+              <span
+                style={{
+                  color: "var(--fn-text-tertiary)",
+                  fontSize: 11,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 6,
+                }}
+              >
+                <Spin size="small" />
+                {t("chat.roster.teamSearching")}
+              </span>
+            ) : draft.source ? (
               <span style={{ color: "var(--fn-text-tertiary)", fontSize: 11 }}>
-                {draft.source === "ai"
-                  ? t("chat.roster.teamByAi")
-                  : refining
-                    ? t("chat.roster.teamRefining")
-                    : t("chat.roster.teamByRules")}
+                {draft.kind === "library"
+                  ? t("chat.roster.teamByLibrary")
+                  : draft.source === "ai"
+                    ? t("chat.roster.teamByAi")
+                    : refining
+                      ? t("chat.roster.teamRefining")
+                      : t("chat.roster.teamByRules")}
               </span>
             ) : null}
             {savingName === null ? (
@@ -801,12 +840,76 @@ export default function TeamSummonDialog({
         </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          {/* The two ways to get a team, and the price of each. The keyword
+              table is instant but only knows eleven intents; the smart mode
+              searches the whole library and costs a model call. The user
+              picks, so the slow one is never sprung on them. */}
+          <div
+            role="radiogroup"
+            aria-label={t("chat.roster.teamModeLabel")}
+            style={{
+              display: "inline-flex",
+              alignSelf: "flex-start",
+              gap: 2,
+              padding: 3,
+              borderRadius: 8,
+              background: "var(--fn-bg-secondary)",
+              border: "1px solid var(--fn-border-secondary)",
+            }}
+          >
+            {MODES.map((mode) => {
+              const active = composeMode === mode.id;
+              return (
+                <button
+                  key={mode.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  data-mode={mode.id}
+                  onClick={() => setComposeMode(mode.id)}
+                  title={t(mode.hint)}
+                  style={{
+                    padding: "5px 12px",
+                    border: "none",
+                    borderRadius: 6,
+                    cursor: "pointer",
+                    fontSize: 13,
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 5,
+                    background: active ? "var(--fn-bg-primary)" : "transparent",
+                    color: active
+                      ? "var(--fn-text-primary)"
+                      : "var(--fn-text-secondary)",
+                    boxShadow: active ? "0 1px 2px rgba(16, 24, 40, 0.08)" : "none",
+                    fontWeight: active ? 600 : 400,
+                  }}
+                >
+                  {active ? <Check size={13} /> : null}
+                  {t(mode.label)}
+                </button>
+              );
+            })}
+          </div>
+          <div
+            style={{
+              fontSize: 12,
+              color: "var(--fn-text-secondary)",
+              marginTop: -4,
+            }}
+          >
+            {t(composeMode === "smart" ? "chat.roster.teamSmartHint" : "chat.roster.teamIntentHint")}
+          </div>
           <div style={{ display: "flex", gap: 8 }}>
             <Input
               value={text}
               onChange={(event) => setText(event.target.value)}
               onPressEnter={() => composeDraft()}
-              placeholder={t("chat.roster.teamComposePlaceholder")}
+              placeholder={t(
+                composeMode === "smart"
+                  ? "chat.roster.teamComposePlaceholderSmart"
+                  : "chat.roster.teamComposePlaceholder",
+              )}
               maxLength={200}
             />
             <Button loading={composing} onClick={() => composeDraft()}>

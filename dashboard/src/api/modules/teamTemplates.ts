@@ -39,8 +39,10 @@ export interface ExpertCandidate {
   description?: string;
 }
 
+export type ComposeMode = "intent" | "smart";
+
 export interface ComposeDraft {
-  kind: "intent" | "division" | "none";
+  kind: "intent" | "division" | "none" | "library" | "fallback";
   intent_id?: string;
   label?: string;
   reason?: string;
@@ -51,6 +53,8 @@ export interface ComposeDraft {
   /** ai: the lead's model chose; rules: the keyword table matched. */
   composed_by?: "ai" | "rules";
   candidates?: ExpertCandidate[];
+  /** How many roles the library holds, in the smart mode. */
+  library_total?: number;
 }
 
 export interface ExpertLabel {
@@ -63,10 +67,14 @@ export interface ExpertLabel {
 
 export const teamTemplatesApi = {
   list: () => request<{ templates: TeamTemplate[] }>("/teams/templates"),
-  compose: (text: string, agentId?: string | null) =>
+  compose: (text: string, agentId?: string | null, mode: ComposeMode = "intent") =>
     request<ComposeDraft>("/teams/compose", {
       method: "POST",
-      body: JSON.stringify(agentId ? { text, agent_id: agentId } : { text }),
+      body: JSON.stringify({
+        text,
+        ...(agentId ? { agent_id: agentId } : {}),
+        mode,
+      }),
     }),
   /**
    * Rules draft first, model draft second.
@@ -81,8 +89,11 @@ export const teamTemplatesApi = {
     handlers: {
       onDraft: (draft: ComposeDraft) => void;
       onRefined?: (draft: ComposeDraft) => void;
+      /** The smart mode is searching the library; say so. */
+      onSearching?: () => void;
       onDone?: (meta: { refined: boolean }) => void;
     },
+    mode: ComposeMode = "intent",
   ): AbortController => {
     const controller = new AbortController();
     const token = getAuthToken();
@@ -98,7 +109,11 @@ export const teamTemplatesApi = {
         "Content-Type": "application/json",
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
-      body: JSON.stringify(agentId ? { text, agent_id: agentId } : { text }),
+      body: JSON.stringify({
+        text,
+        ...(agentId ? { agent_id: agentId } : {}),
+        mode,
+      }),
       signal: controller.signal,
     })
       .then(async (res) => {
@@ -128,6 +143,8 @@ export const teamTemplatesApi = {
             }
             if (event === "draft") {
               handlers.onDraft(payload as ComposeDraft);
+            } else if (event === "searching") {
+              handlers.onSearching?.();
             } else if (event === "refined") {
               refined = true;
               handlers.onRefined?.(payload as ComposeDraft);
@@ -177,9 +194,19 @@ export const expertLabelsApi = {
 };
 
 export const expertAgentApi = {
+  /**
+   * Make sure one role exists as an agent.
+   *
+   * A bundled expert is addressed by its slug; a library role by its
+   * ``department/slug`` entry id. The slash is what tells them apart, and the
+   * library has no separate "ensure" endpoint, so it goes through the same
+   * create call the drawer uses.
+   */
   ensure: (slug: string, name?: string) =>
     request<{ agent_id: string; name: string; reused?: boolean }>(
-      `/agents/from-expert/${encodeURIComponent(slug)}`,
+      slug.includes("/")
+        ? `/agents/from-library/${encodeURIComponent(slug)}`
+        : `/agents/from-expert/${encodeURIComponent(slug)}`,
       { method: "POST", body: JSON.stringify(name ? { name } : {}) },
     ),
 };

@@ -1541,7 +1541,15 @@
       "teamDeleteFailed": "删除模板失败",
       "teamNeedThread": "先发一条消息，就能把这个团召唤进来",
       "teamPreparing": "正在准备专家…",
-      "teamSummoning": "正在召唤…"
+      "teamSummoning": "正在召唤…",
+      "teamModeLabel": "组队方式",
+      "teamModeIntent": "意图配对",
+      "teamModeSmart": "智能组队",
+      "teamIntentHint": "按关键词立刻配对，认识常见需求；匹配不上时给你通用搭档。",
+      "teamSmartHint": "翻遍 300+ 位专家库，让模型挑人并说明理由；慢一点，但找得到对的人。",
+      "teamComposePlaceholderSmart": "说清楚你要做成什么，我到专家库里找人",
+      "teamSearching": "正在专家库里翻找合适的人…",
+      "teamByLibrary": "从专家库推荐，可换人"
     },
     "goal": {
       "phaseActive": "进行中",

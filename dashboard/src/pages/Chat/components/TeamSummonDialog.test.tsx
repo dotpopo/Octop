@@ -42,6 +42,7 @@ const h = vi.hoisted(() => {
     listMine: vi.fn(() => Promise.resolve({ templates: [] })),
     removeTemplate: vi.fn(),
     summonBatch: vi.fn(),
+    composeStream: vi.fn(),
   };
 });
 
@@ -49,7 +50,7 @@ vi.mock("../../../api/modules/teamTemplates", () => ({
   teamTemplatesApi: {
     list: () => Promise.resolve({ templates: h.templates }),
     compose: vi.fn(),
-    composeStream: vi.fn(),
+    composeStream: (...args: unknown[]) => h.composeStream(...args),
   },
   myTeamTemplatesApi: {
     list: () => h.listMine(),
@@ -86,6 +87,10 @@ vi.mock("react-i18next", () => ({
     t: (key: string, options?: Record<string, unknown>) => {
       const copy: Record<string, string> = {
         "chat.roster.teamLeader": "主理人",
+        "chat.roster.teamModeIntent": "意图配对",
+        "chat.roster.teamModeSmart": "智能组队",
+        "chat.roster.teamSmartHint": "翻遍 300+ 位专家库，让模型挑人并说明理由；慢一点，但找得到对的人。",
+        "chat.roster.teamIntentHint": "按关键词立刻配对，认识常见需求；匹配不上时给你通用搭档。",
         "chat.roster.teamSaveAs": "存为模板",
         "chat.roster.teamSaveName": "给模板起个名",
         "chat.roster.teamSaveConfirm": "保存",
@@ -189,6 +194,63 @@ describe("TeamSummonDialog", () => {
       ]);
     });
     expect(screen.getAllByText("主理人").length).toBeGreaterThan(0);
+  });
+
+  it("offers both ways to build a team, and says what each costs", async () => {
+    render(
+      <TeamSummonDialog
+        open
+        threadId="thr_1"
+        agentId="agt_host"
+        onClose={() => {}}
+        onSummoned={() => {}}
+      />,
+    );
+    await waitFor(() => {
+      expect(document.querySelector('[data-mode="intent"]')).not.toBeNull();
+    });
+    expect(document.querySelector('[data-mode="smart"]')).not.toBeNull();
+    // The fast path says what it knows.
+    expect(screen.getByText(/关键词/)).toBeTruthy();
+    // The slow path has to say it is slow, and that it searches more.
+    await act(async () => {
+      fireEvent.click(document.querySelector('[data-mode="smart"]') as HTMLElement);
+    });
+    expect(screen.getByText(/300\+/)).toBeTruthy();
+  });
+
+  it("composes in the smart mode only when the user picked it", async () => {
+    render(
+      <TeamSummonDialog
+        open
+        threadId="thr_1"
+        agentId="agt_host"
+        onClose={() => {}}
+        onSummoned={() => {}}
+      />,
+    );
+    await waitFor(() => {
+      expect(document.querySelector('[data-mode="smart"]')).not.toBeNull();
+    });
+    const input = document.querySelector(".ant-modal input") as HTMLInputElement;
+    await act(async () => {
+      fireEvent.change(input, { target: { value: "做个爬虫" } });
+    });
+    await act(async () => {
+      fireEvent.click(document.querySelector('[data-mode="smart"]') as HTMLElement);
+    });
+    await act(async () => {
+      fireEvent.click(
+        Array.from(document.querySelectorAll("button")).find(
+          (b) => (b.textContent || "").replace(/\s/g, "") === "组队",
+        ) as HTMLElement,
+      );
+    });
+    await waitFor(() => {
+      expect(h.composeStream).toHaveBeenCalled();
+    });
+    const args = h.composeStream.mock.calls[0] as unknown[];
+    expect(args[3]).toBe("smart");
   });
 
   it("keeps the first role pinned at the top", async () => {

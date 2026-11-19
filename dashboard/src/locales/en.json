@@ -1541,7 +1541,15 @@
       "teamDeleteFailed": "Could not delete the template",
       "teamNeedThread": "Send one message first, then summon the team",
       "teamPreparing": "Preparing experts…",
-      "teamSummoning": "Summoning…"
+      "teamSummoning": "Summoning…",
+      "teamModeLabel": "How to build the team",
+      "teamModeIntent": "Quick match",
+      "teamModeSmart": "Smart pick",
+      "teamIntentHint": "Pairs by keyword right away. Knows common jobs; anything it can't match gets a generalist pair.",
+      "teamSmartHint": "Searches all 300+ experts and lets the model choose, with reasons. Slower, but it finds the right people.",
+      "teamComposePlaceholderSmart": "Describe what you want built — I'll look for the right experts",
+      "teamSearching": "Searching the expert library…",
+      "teamByLibrary": "Picked from the expert library, editable"
     },
     "goal": {
       "phaseActive": "ACTIVE",
