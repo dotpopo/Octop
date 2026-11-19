@@ -3,12 +3,6 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// Sidebar's import graph reaches pdfjs, which reads DOMMatrix at load time.
-vi.hoisted(() => {
-  if (typeof globalThis.DOMMatrix === "undefined") {
-    globalThis.DOMMatrix = class DOMMatrix {} as unknown as typeof DOMMatrix;
-  }
-});
 import { LayoutModeProvider } from "../context/LayoutModeContext";
 import { LAYOUT_MODE_KEY } from "./layoutModeStorage";
 import Sidebar from "./Sidebar";

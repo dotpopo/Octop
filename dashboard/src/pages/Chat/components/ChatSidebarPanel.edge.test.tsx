@@ -2,12 +2,6 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 // The panel import graph reaches pdfjs, which reads DOMMatrix at load time.
-vi.hoisted(() => {
-  if (typeof globalThis.DOMMatrix === "undefined") {
-    globalThis.DOMMatrix = class DOMMatrix {} as unknown as typeof DOMMatrix;
-  }
-});
-
 import ChatSidebarPanel from "./ChatSidebarPanel";
 
 vi.mock("./SessionList", () => ({

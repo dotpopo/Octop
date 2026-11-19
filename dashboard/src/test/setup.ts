@@ -67,6 +67,13 @@ afterEach(() => {
   cleanup();
 });
 
+// pdfjs reads DOMMatrix when it loads, and several component import graphs
+// reach react-pdf. jsdom has no DOMMatrix, so the module import would throw
+// before a single test ran.
+if (typeof globalThis.DOMMatrix === "undefined") {
+  globalThis.DOMMatrix = class DOMMatrix {} as unknown as typeof DOMMatrix;
+}
+
 if (typeof window !== "undefined") {
   // matchMedia
   if (!window.matchMedia) {
