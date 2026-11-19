@@ -23,6 +23,8 @@ class RoomPlan:
     thread_id: str
     template_id: str
     plan_text: str
+    #: The agent that chairs the room. Empty when nobody was chosen.
+    leader_agent_id: str = ""
 
     @classmethod
     def from_row(cls, row: DbRow) -> RoomPlan:
@@ -30,6 +32,7 @@ class RoomPlan:
             thread_id=str(row["thread_id"]),
             template_id=str(row["template_id"] or ""),
             plan_text=str(row["plan_text"] or ""),
+            leader_agent_id=str(row["leader_agent_id"] or ""),
         )
 
     def to_api(self) -> dict[str, object]:
@@ -37,6 +40,7 @@ class RoomPlan:
             "thread_id": self.thread_id,
             "template_id": self.template_id,
             "plan_text": self.plan_text,
+            "leader_agent_id": self.leader_agent_id,
         }
 
 
@@ -57,6 +61,7 @@ class RoomPlanRepo:
         *,
         template_id: str,
         plan: dict[str, Any] | None,
+        leader_agent_id: str = "",
     ) -> RoomPlan:
         """Replace the room's plan; a plan without members clears it."""
         import json
@@ -65,6 +70,7 @@ class RoomPlanRepo:
         payload = ""
         if plan:
             payload = json.dumps(plan, ensure_ascii=False)
+        leader = str(leader_agent_id or "").strip()
         with self._db.transaction() as conn:
             if not payload:
                 conn.execute(
@@ -74,19 +80,23 @@ class RoomPlanRepo:
             conn.execute(
                 """
                 INSERT INTO thread_room_plan
-                    (thread_id, template_id, plan_text, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?)
+                    (thread_id, template_id, plan_text, leader_agent_id,
+                     created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?)
                 ON CONFLICT(thread_id) DO UPDATE SET
-                    template_id = ?, plan_text = ?, updated_at = ?
+                    template_id = ?, plan_text = ?, leader_agent_id = ?,
+                    updated_at = ?
                 """,
                 (
                     thread_id,
                     template_id,
                     payload,
+                    leader,
                     now,
                     now,
                     template_id,
                     payload,
+                    leader,
                     now,
                 ),
             )

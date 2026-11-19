@@ -1692,6 +1692,24 @@ def _ensure_goal_runtime_schema(db: DatabasePool) -> None:
             )
 
 
+def _ensure_thread_room_plan_schema(db: DatabasePool) -> None:
+    """The room's working plan and its chair (v35/v36). Idempotent."""
+    with db.connect() as conn:
+        conn.execute(
+            """CREATE TABLE IF NOT EXISTS thread_room_plan (
+              thread_id       TEXT PRIMARY KEY,
+              template_id     TEXT NOT NULL DEFAULT '',
+              plan_text       TEXT NOT NULL DEFAULT '',
+              leader_agent_id TEXT NOT NULL DEFAULT '',
+              created_at      INTEGER NOT NULL,
+              updated_at      INTEGER NOT NULL
+            )"""
+        )
+    _ensure_column(
+        db, "thread_room_plan", "leader_agent_id", "TEXT NOT NULL DEFAULT ''"
+    )
+
+
 def _ensure_conversation_shares_schema(db: DatabasePool) -> None:
     """Immutable conversation share snapshots (v28). Idempotent."""
     with db.connect() as conn:
@@ -2337,6 +2355,11 @@ def _apply_sqlite_migration(db: DatabasePool, version: int, path: Path) -> None:
         return
     if version == 28:
         _ensure_conversation_shares_schema(db)
+        with db.connect() as conn:
+            conn.execute("UPDATE _schema_version SET version = ?", (version,))
+        return
+    if version in (35, 36):
+        _ensure_thread_room_plan_schema(db)
         with db.connect() as conn:
             conn.execute("UPDATE _schema_version SET version = ?", (version,))
         return

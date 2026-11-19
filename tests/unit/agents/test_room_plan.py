@@ -97,3 +97,25 @@ def test_the_plan_renders_with_live_names(service: TeamService) -> None:
 def test_a_room_without_a_plan_has_none(service: TeamService) -> None:
     assert service.room_plan_for(THREAD) == ""
     assert service.room_plan_for(None) == ""
+
+
+def test_the_leader_is_kept_and_rendered(pool: SqlitePool, service: TeamService) -> None:
+    RoomPlanRepo(pool).set_plan(
+        THREAD,
+        template_id="arch-review",
+        plan={
+            "order": ["AGT_A", "AGT_B"],
+            "handoffs": [{"from": "AGT_A", "to": "AGT_B", "artifact": "架构决策"}],
+            "leader": "AGT_B",
+        },
+        leader_agent_id="AGT_B",
+    )
+    assert service.room_leader_for(THREAD) == "AGT_B"
+    text = service.room_plan_for(THREAD)
+    assert "主理人：安全工程师" in text
+    assert "由他汇总大家的产出" in text
+
+
+def test_a_room_without_a_leader_has_none(service: TeamService) -> None:
+    assert service.room_leader_for(THREAD) == ""
+    assert service.room_leader_for(None) == ""

@@ -43,14 +43,19 @@ interface Draft {
 function buildPlan(
   prepared: { role: ComposedRole; agent: { agent_id: string; name: string } }[],
   templateId: string,
+  leaderSlug?: string,
 ): {
   template_id: string;
   order: string[];
   handoffs: { from: string; to: string; artifact: string }[];
+  leader?: string;
 } {
   const bySlug = new Map<string, string>();
   prepared.forEach(({ role, agent }) => bySlug.set(role.slug, agent.agent_id));
   const order = prepared.map(({ agent }) => agent.agent_id);
+  // Nobody chosen means the first in the order chairs it — same rule the
+  // compose table uses, so the two paths cannot disagree.
+  const leader = (leaderSlug ? bySlug.get(leaderSlug) : undefined) ?? order[0];
   const handoffs = prepared
     .map(({ role }) => {
       const from = bySlug.get(role.slug);
@@ -60,7 +65,7 @@ function buildPlan(
       return { from, to, artifact };
     })
     .filter((hop): hop is { from: string; to: string; artifact: string } => hop !== null);
-  return { template_id: templateId, order, handoffs };
+  return { template_id: templateId, order, handoffs, leader };
 }
 
 function toDraftRoles(roles: ComposedRole[]): ComposedRole[] {
@@ -236,6 +241,7 @@ export default function TeamSummonDialog({
           title: result.label ?? t("chat.roster.teamDraftTitle"),
           reason: result.reason ?? "",
           roles: toDraftRoles(result.roles),
+          leader: result.leader ?? result.roles[0]?.slug,
           source: result.composed_by,
           candidates: result.candidates,
         });
@@ -247,6 +253,7 @@ export default function TeamSummonDialog({
           title: result.label ?? t("chat.roster.teamDraftTitle"),
           reason: result.reason ?? "",
           roles: toDraftRoles(result.roles),
+          leader: result.leader ?? result.roles[0]?.slug,
           source: result.composed_by,
           candidates: result.candidates,
         });
@@ -399,7 +406,9 @@ export default function TeamSummonDialog({
       const result = await threadMembersApi.summonBatch(
         threadId,
         agentIds,
-        draft.templateId ? buildPlan(prepared, draft.templateId) : undefined,
+        draft.templateId
+          ? buildPlan(prepared, draft.templateId, draft.leader)
+          : undefined,
       );
       const names: Record<string, string> = {};
       for (const item of resolved) names[item.agent_id] = item.name;

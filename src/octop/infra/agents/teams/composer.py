@@ -205,6 +205,8 @@ def _compose_rules(text: str, catalog: ExpertCatalog) -> dict[str, object]:
             "label": intent.label,
             "reason": f"命中「{intent.label}」，按依赖顺序给出 {len(intent.roles)} 位",
             "roles": [_role_payload(role, labels) for role in intent.roles],
+            # The first role is the one that frames the work and closes it.
+            "leader": intent.roles[0].slug if intent.roles else "",
             "size": len(intent.roles),
             "composed_by": "rules",
         }
@@ -221,15 +223,54 @@ def _compose_rules(text: str, catalog: ExpertCatalog) -> dict[str, object]:
                 "label": name,
                 "reason": f"没完全听懂，按「{name}」给了初稿，可以换人",
                 "roles": [_role_payload(role, labels) for role in roles],
+                "leader": roles[0].slug if roles else "",
                 "size": len(roles),
                 "composed_by": "rules",
             }
 
+    return _compose_fallback(query, labels)
+
+
+#: A generalist pair, used when nothing in the tables matches. A draft with no
+#: members is a dead end for the user — they asked for a team and got nothing.
+#: A senior project manager plus a reality checker is the smallest team that
+#: can take any question and come back with something checked.
+_FALLBACK_ROLES: tuple[tuple[str, str, str], ...] = (
+    ("project-manager-senior", "先问清目标与范围", "任务清单"),
+    ("reality-checker", "核查结论是否站得住", "核查结论"),
+)
+
+
+def _compose_fallback(query: str, labels: dict[str, str]) -> dict[str, object]:
+    """A usable draft for a request the tables do not cover."""
+    roles = [
+        {
+            "slug": slug,
+            "label": labels.get(slug, slug),
+            "duty": duty,
+            "handoff": handoff,
+        }
+        for slug, duty, handoff in _FALLBACK_ROLES
+        if slug in labels
+    ]
+    if not roles:
+        roles = [
+            {
+                "slug": slug,
+                "label": labels.get(slug, slug),
+                "duty": duty,
+                "handoff": handoff,
+            }
+            for slug, duty, handoff in _FALLBACK_ROLES
+        ]
     return {
-        "kind": "none",
-        "reason": "没听明白要做什么，试试「做个落地页」「帮我改文案」",
-        "roles": [],
-        "size": 0,
+        "kind": "fallback",
+        "intent_id": "fallback",
+        "label": "通用会诊",
+        "reason": "没完全听懂，先给一组通用搭档，你可以在草稿里换人",
+        "roles": roles,
+        "leader": roles[0]["slug"] if roles else "",
+        "size": len(roles),
         "composed_by": "rules",
     }
 

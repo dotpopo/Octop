@@ -43,10 +43,32 @@ def test_department_fallback(catalog: ExpertCatalog) -> None:
     assert draft["size"] >= 1
 
 
-def test_unknown_input_returns_none(catalog: ExpertCatalog) -> None:
+def test_unknown_input_still_yields_a_usable_draft(catalog: ExpertCatalog) -> None:
+    """A request the tables miss must not come back empty.
+
+    An empty draft is a dead end: the user asked for a team and got a blank
+    card. The generalist pair is small enough to be edited and complete enough
+    to answer anything.
+    """
     draft = compose("蓝色的大象在跳舞", catalog)
-    assert draft["kind"] == "none"
-    assert draft["roles"] == []
+    assert draft["kind"] == "fallback"
+    assert draft["roles"]
+    assert draft["leader"] == draft["roles"][0]["slug"]
+    for role in draft["roles"]:
+        assert catalog.get(role["slug"]) is not None
+
+
+def test_common_requests_the_tables_miss_are_not_empty(catalog: ExpertCatalog) -> None:
+    for query in ("帮我写个爬虫", "做个小游戏", "写个脚本", "生成一张海报"):
+        draft = compose(query, catalog)
+        assert draft["roles"], query
+
+
+def test_every_draft_names_a_leader(catalog: ExpertCatalog) -> None:
+    for query in ("做个落地页", "分析竞品", "写个爬虫", "优化数据库查询"):
+        draft = compose(query, catalog)
+        slugs = {role["slug"] for role in draft["roles"]}
+        assert draft.get("leader") in slugs, query
 
 
 def test_every_intent_role_resolves(catalog: ExpertCatalog) -> None:

@@ -45,6 +45,8 @@ class BatchBody(BaseModel):
     # a member can be renamed after the summon.
     plan: dict[str, Any] | None = None
     template_id: str = ""
+    # The member who chairs the room. Empty means the first in the order.
+    leader_agent_id: str = ""
 
 
 class RoomStateBody(BaseModel):
@@ -193,6 +195,7 @@ async def summon_batch(
             thread_id,
             template_id=body.template_id or "",
             plan=body.plan,
+            leader_agent_id=body.leader_agent_id,
         )
     return {"added": added, "skipped": skipped, "failed": failed}
 

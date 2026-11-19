@@ -185,6 +185,14 @@ class TeamManager:
             return ""
         return str(getter(thread_id) or "")
 
+    def room_leader_for(self, thread_id: str | None) -> str:
+        """The member who chairs this room."""
+        teams = getattr(self._agent_manager, "teams", None)
+        getter = getattr(teams, "room_leader_for", None)
+        if not callable(getter):
+            return ""
+        return str(getter(thread_id) or "")
+
     # -- ask_agent session (member page) -------------------------------------
 
     async def prepare_peer_session(self, call: PeerCall) -> PeerSession | None:

@@ -36,7 +36,12 @@ export const threadMembersApi = {
   summonBatch: (
     threadId: string,
     agentIds: string[],
-    plan?: { template_id: string; order: string[]; handoffs: { from: string; to: string; artifact: string }[] },
+    plan?: {
+      template_id: string;
+      order: string[];
+      handoffs: { from: string; to: string; artifact: string }[];
+      leader?: string;
+    },
   ) =>
     request<{
       added: ThreadMember[];

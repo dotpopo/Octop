@@ -46,6 +46,8 @@ export interface ComposeDraft {
   reason?: string;
   roles: ComposedRole[];
   size: number;
+  /** The member who chairs the team; empty means the first in the order. */
+  leader?: string;
   /** ai: the lead's model chose; rules: the keyword table matched. */
   composed_by?: "ai" | "rules";
   candidates?: ExpertCandidate[];

@@ -145,6 +145,21 @@ class TeamService:
         The plan is stored as agent ids, so a member renamed after the summon
         still shows up under its current name.
         """
+        return self._room_plan_text(thread_id)
+
+    def room_leader_for(self, thread_id: str | None) -> str:
+        """The member who chairs this room, or empty when nobody was chosen."""
+        if not thread_id:
+            return ""
+        from octop.infra.db.repos.thread_room_plan import RoomPlanRepo
+
+        try:
+            plan = RoomPlanRepo(self._repos.db).get(thread_id)
+        except Exception:
+            return ""
+        return plan.leader_agent_id if plan is not None else ""
+
+    def _room_plan_text(self, thread_id: str | None) -> str:
         if not thread_id:
             return ""
         from octop.infra.db.repos.thread_room_plan import RoomPlanRepo
@@ -175,6 +190,9 @@ class TeamService:
         if not order:
             return ""
         lines = ["派工顺序：" + " → ".join(name_of(item) for item in order)]
+        leader = str(data.get("leader") or "")
+        if leader:
+            lines.insert(0, f"主理人：{name_of(leader)}（由他汇总大家的产出、给最终结论）")
         handoffs = data.get("handoffs")
         if isinstance(handoffs, list) and handoffs:
             lines.append("")

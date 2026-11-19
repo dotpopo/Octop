@@ -1727,7 +1727,25 @@ class GlobalProcessor:
         plan = self._room_plan(thread_id)
         if plan:
             note += f"\n\n这个团的分工与顺序：\n{plan}"
+        leader = self._room_leader(thread_id)
+        if leader:
+            row = self._agent_repo.get(leader)
+            name = str(row.name or leader) if row is not None else leader
+            note += (
+                f"\n\n{name} 是本轮的主理人：先让他接住问题并派工，"
+                "最后由他汇总大家的产出给出结论。"
+            )
         return note
+
+    def _room_leader(self, thread_id: str) -> str:
+        """The member who chairs this room, if one was chosen."""
+        getter = getattr(self.teams, "room_leader_for", None)
+        if not callable(getter):
+            return ""
+        try:
+            return str(getter(thread_id) or "").strip()
+        except Exception:
+            return ""
 
     def _room_plan(self, thread_id: str) -> str:
         """The team's dispatch order and handoffs, if the room has a plan."""
