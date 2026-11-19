@@ -77,6 +77,7 @@ async def sync_octop_builtin_skills(workspace: Any) -> list[str]:
         for path, data in uploads
     ]
 
+    uploads = await _drop_unchanged(workspace, uploads)
     if uploads:
         await workspace.aupload_many(uploads)
 
@@ -85,6 +86,26 @@ async def sync_octop_builtin_skills(workspace: Any) -> list[str]:
         if await workspace.aexists(path):
             await workspace.adelete(path)
     return sorted(skill_names)
+
+
+async def _drop_unchanged(workspace: Any, uploads: list[tuple[str, bytes]]) -> list[tuple[str, bytes]]:
+    """Keep only the files whose content differs from what is already there.
+
+    The built-in skills are two megabytes across a hundred files, and every
+    agent gets its own copy. Rewriting them on every boot is what made the
+    boot loop slow: the copy is identical every time, so there is nothing to
+    write. Comparing first turns a two-megabyte write into a read.
+    """
+    stale: list[tuple[str, bytes]] = []
+    for path, data in uploads:
+        try:
+            existing = await workspace.adownload_bytes(path)
+        except Exception:
+            existing = None
+        if existing == data:
+            continue
+        stale.append((path, data))
+    return stale
 
 
 __all__ = [
