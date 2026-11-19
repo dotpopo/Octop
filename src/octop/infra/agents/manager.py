@@ -726,8 +726,13 @@ class AgentManager:
 
         每个 agent 独立 try/except：一个失败不影响其它，逐个记状态，
         界面上能看到它们一个个变成 running。
+
+        The instance owner's own agents go first. On a shared instance the
+        owner is the one opening the dashboard, and everyone else's agents
+        would otherwise occupy the window in which the owner's are still
+        coming up.
         """
-        rows = self._repos.agent_repo.list_all(include_disabled=False)
+        rows = self._boot_order()
         total = len(rows)
         for index, row in enumerate(rows, start=1):
             if row.last_state == "stopped":
@@ -758,6 +763,27 @@ class AgentManager:
                     error=AGENT_START_TIMEOUT,
                 )
         logger.info("agent boot finished: %d rows", total)
+
+    def _boot_order(self) -> list[Any]:
+        """Enabled agents, the instance owner's first."""
+        rows = list(self._repos.agent_repo.list_all(include_disabled=False))
+        owner_id = self._instance_owner_id()
+        if owner_id is None:
+            return rows
+        own = [row for row in rows if row.user_id == owner_id]
+        rest = [row for row in rows if row.user_id != owner_id]
+        return own + rest
+
+    def _instance_owner_id(self) -> int | None:
+        """The first admin — the account that set the instance up."""
+        try:
+            users = self._repos.user_repo.list()
+        except Exception:
+            return None
+        for user in users:
+            if str(getattr(user, "role", "") or "") == "admin":
+                return int(user.id)
+        return None
 
     def loaded_agent_count(self) -> int:
         """真正加载到 harness 里的 agent 数。
