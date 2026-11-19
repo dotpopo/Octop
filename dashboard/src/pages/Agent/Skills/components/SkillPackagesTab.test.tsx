@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import userEvent from "@testing-library/user-event";
 
 vi.mock("../../../../api/modules/skillPackages", () => ({
@@ -34,6 +35,15 @@ vi.mock("react-i18next", () => {
   const t = (key: string) => key;
   return {
     useTranslation: () => ({
+    i18n: {
+      language: "zh",
+      changeLanguage: () => Promise.resolve(),
+      // antd's locale-aware pieces ask whether a key exists before falling
+      // back; the real i18next has this.
+      exists: (key: string) => Boolean(key),
+      t: (key: string, fallback?: string) => fallback ?? key,
+      languageExists: (key: string) => Boolean(key),
+    },
       t,
       i18n: { language: "zh", changeLanguage: () => Promise.resolve() },
     }),
@@ -89,12 +99,14 @@ function makeDetail(
 
 function renderTab() {
   return render(
-    <SkillPackagesTab
-      agentId="a1"
-      skills={[]}
-      fetchSkills={vi.fn().mockResolvedValue(undefined)}
-      toggleEnabled={vi.fn().mockResolvedValue(true)}
-    />,
+    <MemoryRouter>
+      <SkillPackagesTab
+        agentId="a1"
+        skills={[]}
+        fetchSkills={vi.fn().mockResolvedValue(undefined)}
+        toggleEnabled={vi.fn().mockResolvedValue(true)}
+      />
+    </MemoryRouter>,
   );
 }
 

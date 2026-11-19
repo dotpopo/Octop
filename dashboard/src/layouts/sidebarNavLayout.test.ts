@@ -139,9 +139,11 @@ describe("sidebarNavLayout", () => {
     expect(shown).not.toContain("channels");
     expect(shown).toContain("chat");
     expect(shown).not.toContain("personalization");
+    // A limited user has no settings section at all — the built-in group
+    // would be empty, so it is hidden rather than shown as an empty shell.
     expect(
       visibleEditorGroups(editor, sections).map((group) => group.id),
-    ).toEqual(["settings", "c_aabbccdd"]);
+    ).toEqual(["c_aabbccdd"]);
   });
 
   it("keeps a new empty group only in the editor", () => {

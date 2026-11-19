@@ -1,6 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, act } from "@testing-library/react";
 import { createRef } from "react";
+import { MemoryRouter } from "react-router-dom";
 
 vi.mock("../../../hooks/useIsMobile", () => ({
   useIsMobile: () => false,
@@ -59,6 +60,9 @@ vi.mock("../hooks/chatStore", () => ({
   readInputDraft: (agentId: string) =>
     agentId === "agent-2" ? "target expert draft" : "",
   writeInputDraft: vi.fn(),
+  // The composer subscribes to steer restores; the mock returns the
+  // unsubscribe function the effect expects.
+  onSteerRestore: () => () => {},
 }));
 
 vi.mock("./ChatInputPreviewBar", () => ({
@@ -150,16 +154,18 @@ describe("ChatInput prefill clear-on-send", () => {
     const inputRef = createRef<ChatInputHandle>();
 
     const { rerender } = render(
-      <ChatInput
-        ref={inputRef}
-        onSend={onSend}
-        onCancel={onCancel}
-        onNewChat={onNewChat}
-        isStreaming={false}
-        initialText=""
-        agentId="agent-1"
-        threadId="thread-1"
-      />,
+      <MemoryRouter>
+        <ChatInput
+          ref={inputRef}
+          onSend={onSend}
+          onCancel={onCancel}
+          onNewChat={onNewChat}
+          isStreaming={false}
+          initialText=""
+          agentId="agent-1"
+          threadId="thread-1"
+        />
+      </MemoryRouter>,
     );
 
     const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
@@ -176,16 +182,18 @@ describe("ChatInput prefill clear-on-send", () => {
 
     // Parent re-render still holding the prefill string in initialText
     rerender(
-      <ChatInput
-        ref={inputRef}
-        onSend={onSend}
-        onCancel={onCancel}
-        onNewChat={onNewChat}
-        isStreaming={true}
-        initialText={prefill}
-        agentId="agent-1"
-        threadId="thread-1"
-      />,
+      <MemoryRouter>
+        <ChatInput
+          ref={inputRef}
+          onSend={onSend}
+          onCancel={onCancel}
+          onNewChat={onNewChat}
+          isStreaming={true}
+          initialText={prefill}
+          agentId="agent-1"
+          threadId="thread-1"
+        />
+      </MemoryRouter>,
     );
 
     expect(textarea.value).toBe("");
@@ -199,19 +207,21 @@ describe("ChatInput prefill clear-on-send", () => {
     let parentPrefill = "";
 
     const { rerender } = render(
-      <ChatInput
-        ref={inputRef}
-        onSend={onSend}
-        onCancel={onCancel}
-        onNewChat={onNewChat}
-        isStreaming={false}
-        initialText=""
-        onComposerCleared={() => {
-          parentPrefill = "";
-        }}
-        agentId="agent-1"
-        threadId="thread-1"
-      />,
+      <MemoryRouter>
+        <ChatInput
+          ref={inputRef}
+          onSend={onSend}
+          onCancel={onCancel}
+          onNewChat={onNewChat}
+          isStreaming={false}
+          initialText=""
+          onComposerCleared={() => {
+            parentPrefill = "";
+          }}
+          agentId="agent-1"
+          threadId="thread-1"
+        />
+      </MemoryRouter>,
     );
 
     const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
@@ -231,19 +241,21 @@ describe("ChatInput prefill clear-on-send", () => {
     expect(parentPrefill).toBe("");
 
     rerender(
-      <ChatInput
-        ref={inputRef}
-        onSend={onSend}
-        onCancel={onCancel}
-        onNewChat={onNewChat}
-        isStreaming={true}
-        initialText={parentPrefill}
-        onComposerCleared={() => {
-          parentPrefill = "";
-        }}
-        agentId="agent-1"
-        threadId="thread-1"
-      />,
+      <MemoryRouter>
+        <ChatInput
+          ref={inputRef}
+          onSend={onSend}
+          onCancel={onCancel}
+          onNewChat={onNewChat}
+          isStreaming={true}
+          initialText={parentPrefill}
+          onComposerCleared={() => {
+            parentPrefill = "";
+          }}
+          agentId="agent-1"
+          threadId="thread-1"
+        />
+      </MemoryRouter>,
     );
 
     expect(textarea.value).toBe("");
@@ -258,12 +270,20 @@ describe("ChatInput prefill clear-on-send", () => {
       initialText: "previous expert prompt",
       threadId: null,
     };
-    const { rerender } = render(<ChatInput {...props} agentId="agent-1" />);
+    const { rerender } = render(
+      <MemoryRouter>
+        <ChatInput {...props} agentId="agent-1" />
+      </MemoryRouter>,
+    );
 
     const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
     expect(textarea.value).toBe("previous expert prompt");
 
-    rerender(<ChatInput {...props} agentId="agent-2" />);
+    rerender(
+      <MemoryRouter>
+        <ChatInput {...props} agentId="agent-2" />
+      </MemoryRouter>,
+    );
 
     expect(textarea.value).toBe("target expert draft");
   });
@@ -272,16 +292,18 @@ describe("ChatInput prefill clear-on-send", () => {
     const onSend = vi.fn();
     const onQueue = vi.fn();
     render(
-      <ChatInput
-        onSend={onSend}
-        onQueue={onQueue}
-        onCancel={vi.fn()}
-        onNewChat={vi.fn()}
-        isStreaming
-        isTeam
-        agentId="team-1"
-        threadId="thread-1"
-      />,
+      <MemoryRouter>
+        <ChatInput
+          onSend={onSend}
+          onQueue={onQueue}
+          onCancel={vi.fn()}
+          onNewChat={vi.fn()}
+          isStreaming
+          isTeam
+          agentId="team-1"
+          threadId="thread-1"
+        />
+      </MemoryRouter>,
     );
     const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
     fireEvent.change(textarea, { target: { value: "second question" } });

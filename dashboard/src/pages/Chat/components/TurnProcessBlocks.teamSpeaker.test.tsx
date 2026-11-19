@@ -6,6 +6,15 @@ import { TurnProcessBlocks } from "./TurnProcessBlocks";
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
+    i18n: {
+      language: "zh",
+      changeLanguage: () => Promise.resolve(),
+      // antd's locale-aware pieces ask whether a key exists before falling
+      // back; the real i18next has this.
+      exists: (key: string) => Boolean(key),
+      t: (key: string, fallback?: string) => fallback ?? key,
+      languageExists: (key: string) => Boolean(key),
+    },
     t: (key: string, opts?: { name?: string }) =>
       key === "chat.teamHostHover" ? `[${opts?.name ?? ""}] 主持人` : key,
   }),

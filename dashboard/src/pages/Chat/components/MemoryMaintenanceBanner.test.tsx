@@ -5,6 +5,15 @@ import MemoryMaintenanceBanner from "./MemoryMaintenanceBanner";
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
+    i18n: {
+      language: "zh",
+      changeLanguage: () => Promise.resolve(),
+      // antd's locale-aware pieces ask whether a key exists before falling
+      // back; the real i18next has this.
+      exists: (key: string) => Boolean(key),
+      t: (key: string, fallback?: string) => fallback ?? key,
+      languageExists: (key: string) => Boolean(key),
+    },
     t: (key: string, options?: Record<string, unknown>) => {
       const strings = zh.chat.memoryMaintenance as Record<string, string>;
       const text = strings[key.replace("chat.memoryMaintenance.", "")] ?? key;

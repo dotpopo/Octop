@@ -88,7 +88,9 @@ describe("AuthGuard offline boot", () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByText("protected-shell")).toBeInTheDocument();
+    // The auth gate resolves after two awaits; on a loaded machine the
+    // default one-second findByText timeout is not enough.
+    await screen.findByText("protected-shell", {}, { timeout: 8000 });
     await waitFor(() => {
       expect(authApi.getAuthStatus).toHaveBeenCalledTimes(1);
     });

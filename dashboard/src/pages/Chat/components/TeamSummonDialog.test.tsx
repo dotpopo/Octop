@@ -84,6 +84,15 @@ vi.mock("react-i18next", () => ({
   // The global setup mock returns the key; these assertions are about copy the
   // user reads, so resolve the handful of strings this dialog uses.
   useTranslation: () => ({
+    i18n: {
+      language: "zh",
+      changeLanguage: () => Promise.resolve(),
+      // antd's locale-aware pieces ask whether a key exists before falling
+      // back; the real i18next has this.
+      exists: (key: string) => Boolean(key),
+      t: (key: string, fallback?: string) => fallback ?? key,
+      languageExists: (key: string) => Boolean(key),
+    },
     t: (key: string, options?: Record<string, unknown>) => {
       const copy: Record<string, string> = {
         "chat.roster.teamLeader": "主理人",

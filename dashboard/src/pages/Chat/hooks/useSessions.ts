@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
-import { deleteConversation } from "../utils/deleteConversation";
+import { deleteConversation } from "../utils/deleteConversationCore";
 import {
   normalizeThreadArtifacts,
   octopThreadsApi,

@@ -5,7 +5,15 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
     t: (key: string) => key,
-    i18n: { language: "zh" },
+    // antd's locale-aware pieces ask whether a key exists before falling
+    // back; the real i18next has this.
+    i18n: {
+      language: "zh",
+      changeLanguage: () => Promise.resolve(),
+      exists: (key: string) => Boolean(key),
+      t: (key: string, fallback?: string) => fallback ?? key,
+      languageExists: (key: string) => Boolean(key),
+    },
   }),
 }));
 
@@ -117,12 +125,16 @@ describe("AvatarDropdown personal settings", () => {
     ).not.toBeInTheDocument();
     await view.click(screen.getByRole("button", { name: "account.security" }));
 
-    expect(
-      await screen.findByText("account.currentPassword"),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "account.changePassword" }),
-    ).toBeInTheDocument();
+    // The drawer mounts after the click and loads the profile before it
+    // shows the password form, so every step waits for the DOM to catch up.
+    await waitFor(() => {
+      expect(screen.getByText("account.currentPassword")).toBeInTheDocument();
+    });
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: "account.changePassword" }),
+      ).toBeInTheDocument();
+    });
     expect(
       document.querySelector(".ant-drawer-right, .octop-drawer-right"),
     ).toBeTruthy();

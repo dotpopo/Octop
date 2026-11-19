@@ -138,6 +138,7 @@ describe("projectChatAgentOption", () => {
       is_shared: true,
       is_owner: false,
       owner_username: "alice",
+      managed_runner: null,
       bridge: true,
       bridge_connection_id: null,
       bridge_connection_name: "lab",

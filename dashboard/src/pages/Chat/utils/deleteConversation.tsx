@@ -1,58 +1,13 @@
 import { Button } from "antd";
 import type { TFunction } from "i18next";
-import {
-  octopThreadsApi,
-  type ThreadDeleteResult,
-} from "../../../api/modules/octopThreads";
-import { apiErrorMessage, parseApiError } from "../../../utils/apiError";
-import { message as antMessage } from "../../../utils/antdMessage";
 import { modal } from "../../../utils/antdModal";
+import {
+  MOBILE_BREAKPOINT,
+  type DeleteConversationResult,
+} from "./deleteConversationCore";
 
-const MOBILE_BREAKPOINT = 768;
-
-function deleteResultText(
-  t: TFunction,
-  compact: boolean,
-  result: ThreadDeleteResult | undefined,
-): string {
-  if (compact && result?.compacted) return t("chat.deleteSessionCompacted");
-  if (compact) return t("chat.deleteSessionCompactLater");
-  return t("chat.deleteSessionLater");
-}
-
-/**
- * ``true`` when the thread was deleted.
- * ``null`` when DELETE returned 409 ``THREAD_TURN_ACTIVE`` — the thread stays,
- * and the confirmation dialog must stay open.
- * ``false`` for any other failure.
- */
-export type DeleteConversationResult = boolean | null;
-
-/** Delete one conversation. ``compact`` rebuilds the database before returning. */
-export async function deleteConversation(
-  agentId: string,
-  threadId: string,
-  compact: boolean,
-  t: TFunction,
-): Promise<DeleteConversationResult> {
-  const closeLoading = compact
-    ? antMessage.loading(t("chat.deleteSessionCompacting"), 0)
-    : undefined;
-  try {
-    const result = await octopThreadsApi.delete(agentId, threadId, compact);
-    if (typeof closeLoading === "function") closeLoading();
-    antMessage.success(deleteResultText(t, compact, result));
-    return true;
-  } catch (error) {
-    if (typeof closeLoading === "function") closeLoading();
-    if (parseApiError(error)?.code === "THREAD_TURN_ACTIVE") {
-      antMessage.error(t("apiErrors.THREAD_TURN_ACTIVE"));
-      return null;
-    }
-    antMessage.error(apiErrorMessage(error, t("sessions.deleteFailed"), t));
-    return false;
-  }
-}
+export type { DeleteConversationResult } from "./deleteConversationCore";
+export { deleteConversation } from "./deleteConversationCore";
 
 /**
  * Confirm deleting a conversation.

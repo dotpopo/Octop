@@ -12,6 +12,15 @@ import TurnTimelineRail from "./TurnTimelineRail";
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
+    i18n: {
+      language: "zh",
+      changeLanguage: () => Promise.resolve(),
+      // antd's locale-aware pieces ask whether a key exists before falling
+      // back; the real i18next has this.
+      exists: (key: string) => Boolean(key),
+      t: (key: string, fallback?: string) => fallback ?? key,
+      languageExists: (key: string) => Boolean(key),
+    },
     t: (key: string, opts?: Record<string, string>) => {
       if (key === "chat.turnTimeline.jumpToQuery") {
         return `Jump ${opts?.index ?? ""}`.trim();

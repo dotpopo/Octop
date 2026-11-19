@@ -48,7 +48,16 @@ vi.mock("react-i18next", async (importOriginal) => {
         }
         return key;
       },
-      i18n: { language: "zh", changeLanguage: () => Promise.resolve() },
+      i18n: {
+        language: "zh",
+        changeLanguage: () => Promise.resolve(),
+        // antd's locale-aware components ask whether a key exists before
+        // falling back. The real i18next has this; without it they throw
+        // "i18n.exists is not a function".
+        exists: (key: string) => Boolean(key),
+        t: (key: string, fallback?: string) => fallback ?? key,
+        languageExists: (key: string) => Boolean(key),
+      },
     }),
     Trans: ({ children }: { children?: React.ReactNode }) => children,
   };

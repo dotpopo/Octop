@@ -10,6 +10,15 @@ vi.mock("react-i18next", () => ({
       if (typeof opts === "string") return opts;
       return opts?.defaultValue ?? key;
     },
+    // antd's locale-aware pieces ask whether a key exists before falling
+    // back; the real i18next has this.
+    i18n: {
+      language: "zh",
+      changeLanguage: () => Promise.resolve(),
+      exists: (key: string) => Boolean(key),
+      t: (key: string, fallback?: string) => fallback ?? key,
+      languageExists: (key: string) => Boolean(key),
+    },
   }),
 }));
 

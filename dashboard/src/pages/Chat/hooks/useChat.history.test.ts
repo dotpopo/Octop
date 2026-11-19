@@ -174,7 +174,16 @@ describe("history failures", () => {
     });
     resolveHistory({
       thread_id: thread,
-      messages: [{ id: "old", role: "assistant", content: "之前的回复" }],
+      // The server always sends a timestamp, so the loaded row really is
+      // older than the send that is still in flight.
+      messages: [
+        {
+          id: "old",
+          role: "assistant",
+          content: "之前的回复",
+          timestamp: Date.now() - 1000,
+        },
+      ],
       has_more: false,
     });
     await act(async () => {
@@ -525,8 +534,10 @@ describe("cache ordering and stale history responses", () => {
       request = result.current.refreshHistory();
     });
     await flushHistoryRequest();
-    act(() => {
-      result.current.editAndResend("original", "after", "", "agent");
+    // The edit rolls the server back first, so it is awaited: the store is
+    // only rewritten once that request settles.
+    await act(async () => {
+      await result.current.editAndResend("original", "after", "", "agent");
     });
     const edited = chatStore.getSnapshot(thread).messages[0];
     expect(edited.id).not.toBe("original");

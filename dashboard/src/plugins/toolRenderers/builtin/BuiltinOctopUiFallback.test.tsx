@@ -6,6 +6,15 @@ import { BuiltinOctopUiFallback } from "./BuiltinOctopUiFallback";
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
+    i18n: {
+      language: "zh",
+      changeLanguage: () => Promise.resolve(),
+      // antd's locale-aware pieces ask whether a key exists before falling
+      // back; the real i18next has this.
+      exists: (key: string) => Boolean(key),
+      t: (key: string, fallback?: string) => fallback ?? key,
+      languageExists: (key: string) => Boolean(key),
+    },
     t: (key: string) => {
       const chat = zh.chat as Record<string, string>;
       const short = key.replace(/^chat\./, "");

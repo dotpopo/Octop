@@ -67,12 +67,18 @@ function TitleBar({ isTeam = false }: { isTeam?: boolean }) {
 describe("thinking display preference", () => {
   beforeEach(() => localStorage.clear());
 
-  it("keeps the existing default: expand while streaming, collapse on completion", () => {
+  it("starts collapsed in solo chats too, like the v2 preference", () => {
+    // v2 folds the thinking panel by default in every room, not only teams.
+    // The reader opens it from the summary line.
     const split = thinkingSplit();
     const { rerender } = render(
       <AssistantProcessSummary split={split} isStreaming />,
     );
-    expect(screen.getByText("Thinking content")).toBeInTheDocument();
+    expect(screen.queryByText("Thinking content")).not.toBeInTheDocument();
+    expect(screen.getByRole("button")).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
     rerender(<AssistantProcessSummary split={split} isStreaming={false} />);
     expect(screen.queryByText("Thinking content")).not.toBeInTheDocument();
   });
@@ -155,12 +161,13 @@ describe("thinking display preference", () => {
     const preference = await screen.findByRole("switch", {
       name: "chat.collapseThinking",
     });
-    expect(preference).not.toBeChecked();
+    // The default is collapsed, so the switch starts on.
+    expect(preference).toBeChecked();
     fireEvent.click(
       screen.getByRole("menuitem", { name: /chat.collapseThinking/ }),
     );
-    expect(localStorage.getItem(COLLAPSE_THINKING_SOLO_KEY)).toBe("true");
-    expect(screen.queryByText("Thinking content")).not.toBeInTheDocument();
+    expect(localStorage.getItem(COLLAPSE_THINKING_SOLO_KEY)).toBe("false");
+    expect(screen.getByText("Thinking content")).toBeInTheDocument();
     unmount();
     render(
       <>
@@ -168,11 +175,11 @@ describe("thinking display preference", () => {
         <AssistantProcessSummary split={thinkingSplit()} isStreaming />
       </>,
     );
-    expect(screen.queryByText("Thinking content")).not.toBeInTheDocument();
+    expect(screen.getByText("Thinking content")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "更多" }));
     expect(
       await screen.findByRole("switch", { name: "chat.collapseThinking" }),
-    ).toBeChecked();
+    ).not.toBeChecked();
   });
 
   it("defaults team menu switch on and stores team preference separately", async () => {
@@ -245,6 +252,7 @@ describe("thinking display preference", () => {
   });
 
   it("keeps a streaming decision inside the tool summary", () => {
+    localStorage.setItem(COLLAPSE_THINKING_SOLO_KEY, "false");
     const tool = runningToolSplit();
     const split: AssistantTurnSplit = {
       ...tool,
@@ -319,7 +327,11 @@ describe("thinking display preference", () => {
 });
 
 describe("long thinking blocks", () => {
-  beforeEach(() => localStorage.clear());
+  beforeEach(() => {
+    localStorage.clear();
+    // These check the block's own truncation, so the panel starts open.
+    localStorage.setItem(COLLAPSE_THINKING_SOLO_KEY, "false");
+  });
 
   // Comfortably past the preview cap; a real reasoning dump can be 300 KB.
   const longThinking = "思考内容".repeat(2000);
