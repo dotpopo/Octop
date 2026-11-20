@@ -216,5 +216,15 @@ Context and calls are the same budget: both are spent once.
   Generate the test from the transition table; hand-writing both guarantees drift.
   Shape: `tests/unit/db/test_thread_members_fsm.py`.
 - Verification tiers, cheapest first: step table, exhaustive sequences, property test, model check. Take the model check only when actors can interleave. Detail: `docs/agent-notes/verification.md`.
+- **A red suite is a list, not an investigation.** Diagnose with the single file
+  (`npx vitest run <file>`, ~10s); run the whole suite once, at the end, as the
+  acceptance check. The full frontend suite spends 1062s of which 143s is the
+  tests — the rest is module transform and jsdom setup, which yields nothing new
+  while you edit.
+- **When a suite is all red, classify before fixing**: product bug / test drifted
+  from the code / environment missing. A drifted test is fixed by reading the
+  commit that changed the behaviour, not by reading the code under test.
+- **A timeout is not a bug.** A test that fails alone but passes in a full run
+  needs a timeout budget, not an assertion change.
 - Skills are tools. `retro`, `diagnosing-bugs`, `statechart`, `code-review`, `to-spec` exist so
   the work is not re-derived. Routing: `docs/agent-notes/tooling.md`.
