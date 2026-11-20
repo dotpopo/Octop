@@ -228,3 +228,41 @@ Context and calls are the same budget: both are spent once.
   needs a timeout budget, not an assertion change.
 - Skills are tools. `retro`, `diagnosing-bugs`, `statechart`, `code-review`, `to-spec` exist so
   the work is not re-derived. Routing: `docs/agent-notes/tooling.md`.
+
+## 16. Verify at the width of the change
+
+Quality and speed are the same goal: a check that costs more than it can
+find is a cost, not diligence. The whole suite is the *acceptance* check, not
+the *working* check.
+
+**The rule.** Every check runs at the width of what changed:
+
+| Change | Check | Cost |
+|---|---|---|
+| one function | the one test file | 10s |
+| one module | the files that import it | 30s |
+| one subsystem | that subsystem's suite | 2min |
+| the acceptance run | everything, once | 10–18min |
+
+**Never** run the whole suite inside the change loop. A full run before the
+work is done spends 18 minutes to learn something a 10-second check already
+knew, and it learns it again on the next edit. The full suite runs when the
+work is ready to hand over.
+
+**The tools already exist.** Do not write a script for what a command does:
+
+- Both: `python scripts/test_affected.py` (or `make test-affected-all`).
+- Backend: `pytest --testmon` selects the tests whose covered lines moved.
+  A change to one function selects one test out of 6081, in 12s.
+- Frontend: `scripts/test_affected.py frontend` runs the changed test files,
+  in 25s. Vitest costs ~18s before it runs anything, so 20s is the floor.
+- One file, always available: `pytest <file>` and `npx vitest run <file>`.
+
+**When the incremental path looks broken, fix the tool, not the habit.** A
+suite that suddenly runs everything means the incremental state was damaged —
+not that the code needs the whole suite. See `docs/agent-notes/fast-verification.md`.
+
+**Resources are the user's.** A full run fills the temp directory with
+gigabytes and can fill the disk; the disk filling looks exactly like a code
+failure. Clean up after a full run, and check free space before believing a
+sudden wall of failures.

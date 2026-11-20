@@ -257,12 +257,42 @@ precommit: format-all lint typecheck check-standards test-affected
 # silently run zero tests. The patch in conftest.py / tests/support/
 # testmon_staged_changes.py redirects detection to `git diff HEAD` (staged +
 # unstaged) so the gate actually fires on a commit's changes.
+#
+# The repair step runs first because an interrupted run leaves file rows whose
+# fingerprint is NULL. A NULL never matches the baseline, so every such file
+# reads as changed and the whole suite runs — testmon then looks broken.
 .PHONY: test-affected
-test-affected:
+test-affected: repair-testmon
 	@echo "[test] pytest (testmon: only tests affected by changes)..."
 	$(RUN) pytest --testmon
 
+# Fill in the fingerprints an interrupted run left empty.
+.PHONY: repair-testmon
+repair-testmon:
+	@$(RUN) python scripts/repair_testmon_db.py
+
 # ─── Quality (frontend) ──────────────────────────────────────────────────────
+
+# Only the tests the working tree affected. `scripts/test_affected.py` needs
+# no make, so it works on a machine without it; this target is the same thing
+# for the people who do have make.
+.PHONY: test-affected-all
+test-affected-all:
+	@$(RUN) python scripts/test_affected.py
+
+# Only the test files the working tree touched, against the last commit.
+# `vitest related` would find the dependents too, but its dependency graph
+# costs more than it saves: 61s against 20s for the file itself.
+.PHONY: test-frontend-affected
+test-frontend-affected:
+	@$(RUN) python scripts/test_affected.py frontend
+
+# The frontend suite as it stands, split across shards so several machines
+# (or a few workers) can run it in parallel without the whole 17-minute run.
+.PHONY: test-frontend
+test-frontend:
+	@echo "[test-frontend] vitest..."
+	cd $(DASHBOARD_DIR) && npm run test
 
 .PHONY: lint-frontend
 lint-frontend:

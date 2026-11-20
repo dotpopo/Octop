@@ -141,6 +141,7 @@ REQUIRED_DOCS = (
     "docs/agent-notes/bombadil.md",
     "docs/agent-notes/tooling.md",
     "docs/agent-notes/verification.md",
+    "docs/agent-notes/fast-verification.md",
     "docs/experts/README.md",
     "docs/experts/design.md",
     "docs/experts/start.md",
@@ -260,6 +261,34 @@ def check_transition_narration() -> None:
                 fail(f"{rel}:{number}: keeps a target and a current shape: {line.strip()[:70]}")
 
 
+def check_incremental_test_path() -> None:
+    """The fast path must exist, or every check costs the whole suite.
+
+    A repository that only offers the full run makes the full run the default,
+    and the full run is the one that fills the disk and burns an hour.
+    """
+    makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
+    for target in ("test-affected", "test-frontend-affected", "test-affected-all"):
+        if f"{target}:" not in makefile:
+            fail(f"Makefile has no {target} target; the incremental test path is missing")
+
+    # The script is the path that works without make, which some machines
+    # do not have.
+    script = ROOT / "scripts/test_affected.py"
+    if not script.exists():
+        fail("scripts/test_affected.py is missing; the incremental path needs a way in")
+    else:
+        text = script.read_text(encoding="utf-8")
+        if "--testmon" not in text:
+            fail("scripts/test_affected.py does not use pytest --testmon")
+        if "vitest" not in text:
+            fail("scripts/test_affected.py does not run vitest")
+
+    repair = ROOT / "scripts/repair_testmon_db.py"
+    if not repair.exists():
+        fail("scripts/repair_testmon_db.py is missing; an interrupted test run leaves testmon unable to select")
+
+
 def main() -> int:
     check_manifests()
     check_team_templates()
@@ -270,6 +299,7 @@ def main() -> int:
     check_doc_archaeology()
     check_autonomy_wording()
     check_transition_narration()
+    check_incremental_test_path()
     if failures:
         print(f"check-standards: {len(failures)} problem(s)")
         for item in failures:
