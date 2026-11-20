@@ -4495,8 +4495,8 @@
       "enabled": "Limit tool calls per turn",
       "enabledTooltip": "Cap how many times tools can be called in one user turn. The turn ends when the cap is reached. Turn this off for no cap. Saving reloads this expert.",
       "runLimit": "Tool calls per turn",
-      "runLimitTooltip": "Maximum tool calls in one user turn. Empty uses 40.",
-      "runLimitPlaceholder": "40"
+      "runLimitTooltip": "Maximum tool calls in one user turn. Empty uses 100.",
+      "runLimitPlaceholder": "100"
     },
     "modelRetry": {
       "enabled": "Retry model requests",

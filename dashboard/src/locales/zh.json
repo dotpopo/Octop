@@ -4495,8 +4495,8 @@
       "enabled": "限制单轮工具调用",
       "enabledTooltip": "限制一次用户请求里工具被调用的总次数。达到上限后结束本轮。关闭后不限制。保存后重新加载该专家。",
       "runLimit": "单轮工具调用上限",
-      "runLimitTooltip": "一次用户请求里最多调用多少次工具。留空为 40。",
-      "runLimitPlaceholder": "40"
+      "runLimitTooltip": "一次用户请求里最多调用多少次工具。留空为 100。",
+      "runLimitPlaceholder": "100"
     },
     "modelRetry": {
       "enabled": "重试模型请求",

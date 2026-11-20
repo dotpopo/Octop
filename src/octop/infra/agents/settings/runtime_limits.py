@@ -12,7 +12,7 @@ Configurable stream contract (``ChatRequest.configurable``)
 Start-time middleware (read in ``AgentManager._build_harness_config``)
 -----------------------------------------------------------------------
 ``tool_call_limit_enabled`` / ``tool_call_run_limit``
-    → LangChain ``ToolCallLimitMiddleware`` (per run; default 40)
+    → LangChain ``ToolCallLimitMiddleware`` (per run; default 100)
 ``model_retry_*`` → the host model-retry middleware (default on, 2 retries)
 ``tool_retry_*``  → LangChain ``ToolRetryMiddleware`` (default on, 5 retries)
 """
@@ -46,7 +46,11 @@ AGENT_RUNTIME_CONFIG_KEYS = (
 )
 
 _DEFAULT_MAX_INPUT_TOKENS = 128_000
-DEFAULT_TOOL_CALL_RUN_LIMIT = 40
+# 40 was a guess, and it was tight: a code task that reads, edits and runs
+# tests spends 20-40 calls in one turn, so the cap cut runs short of the work
+# rather than the work short of the cap. An expert that needs a tighter
+# budget sets ``tool_call_run_limit`` in its config.
+DEFAULT_TOOL_CALL_RUN_LIMIT = 100
 DEFAULT_MODEL_RETRY_MAX_RETRIES = 2
 DEFAULT_TOOL_RETRY_MAX_RETRIES = 5
 DEFAULT_RETRY_INITIAL_DELAY = 1.0

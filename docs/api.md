@@ -147,7 +147,7 @@ model retry, tool retry). They are stored on the agent and returned as
 top-level fields, not inside `config`. Omit a field to keep its default;
 send `null` to clear a stored override.
 
-Tool calls in one user turn default to 40 (`tool_call_run_limit`). Reaching
+Tool calls in one user turn default to 100 (`tool_call_run_limit`). Reaching
 the cap ends that turn. `tool_call_limit_enabled: false` removes the cap.
 Model retry defaults to on, 2 extra attempts, 1s–60s, and fails the turn when
 exhausted. Tool retry defaults to on, 5 extra attempts, 1s–60s, and only

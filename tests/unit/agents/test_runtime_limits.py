@@ -80,6 +80,16 @@ def test_apply_agent_runtime_to_stream_request_merges_configurable() -> None:
     assert req["configurable"][CONFIGURABLE_MAX_INPUT_TOKENS] == 32000
 
 
+def test_default_tool_call_limit_leaves_room_for_a_code_task() -> None:
+    """A code turn reads, edits and runs tests: that is 20-40 calls on its own.
+
+    The cap used to be 40, which cut a turn short of the work rather than the
+    work short of the cap. It is a per-expert setting, so the default is the
+    generous one and an expert that needs a tighter budget says so.
+    """
+    assert DEFAULT_TOOL_CALL_RUN_LIMIT == 100
+
+
 def test_call_guard_defaults_cap_tool_calls_and_retry_tool_exceptions() -> None:
     assert resolve_tool_call_run_limit({}) == DEFAULT_TOOL_CALL_RUN_LIMIT
     assert resolve_model_retry({}).enabled is True
