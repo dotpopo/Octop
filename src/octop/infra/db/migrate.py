@@ -1679,6 +1679,10 @@ def _ensure_control_blobs_schema(db: DatabasePool) -> None:
 
 def _ensure_goal_runtime_schema(db: DatabasePool) -> None:
     """Goal runtime + usage attribution columns (v27). Idempotent."""
+    # A legacy database on an older schema may not have the threads table
+    # yet — the migration that creates it runs later.
+    if not _table_exists(db, "threads"):
+        return
     _ensure_column(db, "threads", "goal_gate", "TEXT")
     _ensure_column(db, "threads", "goal_runtime", "TEXT")
     if _table_exists(db, "usage_log"):
@@ -1745,6 +1749,10 @@ def _ensure_conversation_shares_schema(db: DatabasePool) -> None:
 
 def _ensure_thread_goal_schema(db: DatabasePool) -> None:
     """Session goal columns on threads (v26). Idempotent."""
+    # A fresh database has no threads table yet — the migration that creates
+    # it runs later. Without this guard the ALTER fails on an empty install.
+    if not _table_exists(db, "threads"):
+        return
     _ensure_column(db, "threads", "goal_objective", "TEXT")
     _ensure_column(db, "threads", "goal_phase", "TEXT")
     _ensure_column(db, "threads", "goal_rounds", "INTEGER NOT NULL DEFAULT 0")

@@ -240,6 +240,12 @@ async def test_ws_channel_streams_chunks() -> None:
             yield {"type": "token", "content": "hello"}
             yield {"type": "done"}
 
+
+        async def iter_goal_turn_chunks(self, msg: InboundMessage) -> AsyncIterator[dict[str, Any]]:
+            # The dashboard channel drives goal rounds through this entry point.
+            # With no goal active it is the plain turn.
+            async for chunk in self.iter_turn_chunks(msg):
+                yield chunk
     channel = WebSocketChannel(_FakeProcessor(), hub=hub)  # type: ignore[arg-type]
     hub.register("conn-1", capture)
 
@@ -294,6 +300,12 @@ async def test_ws_channel_rebinds_mid_turn_to_new_subscriber() -> None:
             yield {"type": "token", "content": "second"}
             yield {"type": "done"}
 
+
+        async def iter_goal_turn_chunks(self, msg: InboundMessage) -> AsyncIterator[dict[str, Any]]:
+            # The dashboard channel drives goal rounds through this entry point.
+            # With no goal active it is the plain turn.
+            async for chunk in self.iter_turn_chunks(msg):
+                yield chunk
     channel = WebSocketChannel(_FakeProcessor(), hub=hub)  # type: ignore[arg-type]
     hub.register("a", capture_a)
     hub.register("b", capture_b)
@@ -356,6 +368,12 @@ async def test_ws_channel_fans_out_mid_turn_to_all_subscribers() -> None:
             yield {"type": "token", "content": "second"}
             yield {"type": "done"}
 
+
+        async def iter_goal_turn_chunks(self, msg: InboundMessage) -> AsyncIterator[dict[str, Any]]:
+            # The dashboard channel drives goal rounds through this entry point.
+            # With no goal active it is the plain turn.
+            async for chunk in self.iter_turn_chunks(msg):
+                yield chunk
     channel = WebSocketChannel(_FakeProcessor(), hub=hub)  # type: ignore[arg-type]
     hub.register("a", capture_a)
     hub.register("b", capture_b)
@@ -508,6 +526,12 @@ async def test_ws_channel_concurrent_threads_do_not_cross() -> None:
             yield {"type": "token", "content": f"{tid}-2"}
             yield {"type": "done"}
 
+
+        async def iter_goal_turn_chunks(self, msg: InboundMessage) -> AsyncIterator[dict[str, Any]]:
+            # The dashboard channel drives goal rounds through this entry point.
+            # With no goal active it is the plain turn.
+            async for chunk in self.iter_turn_chunks(msg):
+                yield chunk
     channel = WebSocketChannel(_FakeProcessor(), hub=hub)  # type: ignore[arg-type]
     hub.register("a", capture_a)
     hub.register("b", capture_b)
@@ -552,6 +576,12 @@ async def test_ws_channel_send_media_base64() -> None:
         async def iter_turn_chunks(self, msg: InboundMessage) -> AsyncIterator[dict[str, Any]]:
             yield {"type": "done"}
 
+
+        async def iter_goal_turn_chunks(self, msg: InboundMessage) -> AsyncIterator[dict[str, Any]]:
+            # The dashboard channel drives goal rounds through this entry point.
+            # With no goal active it is the plain turn.
+            async for chunk in self.iter_turn_chunks(msg):
+                yield chunk
     channel = WebSocketChannel(_FakeProcessor(), hub=hub)  # type: ignore[arg-type]
     hub.register("conn-2", capture)
 
@@ -1050,6 +1080,12 @@ async def test_ws_channel_preempts_at_tool_boundary_when_steer_pending() -> None
             yield {"type": "token", "content": "steered answer"}
             yield {"type": "done"}
 
+
+        async def iter_goal_turn_chunks(self, msg: InboundMessage) -> AsyncIterator[dict[str, Any]]:
+            # The dashboard channel drives goal rounds through this entry point.
+            # With no goal active it is the plain turn.
+            async for chunk in self.iter_turn_chunks(msg):
+                yield chunk
     processor = _FakeProcessor()
     channel = WebSocketChannel(processor, hub=hub, steer=steer)  # type: ignore[arg-type]
     hub.register("conn-1", capture)
@@ -1108,6 +1144,12 @@ async def test_ws_channel_hitl_pause_parks_steers_for_post_resume_drain() -> Non
             yield {"type": "hitl_required"}
             yield {"type": "done"}
 
+
+        async def iter_goal_turn_chunks(self, msg: InboundMessage) -> AsyncIterator[dict[str, Any]]:
+            # The dashboard channel drives goal rounds through this entry point.
+            # With no goal active it is the plain turn.
+            async for chunk in self.iter_turn_chunks(msg):
+                yield chunk
     processor = _FakeProcessor()
     channel = WebSocketChannel(processor, hub=hub, steer=steer)  # type: ignore[arg-type]
     hub.register("conn-1", capture)
@@ -1167,6 +1209,12 @@ async def test_ws_channel_pure_text_stream_is_never_preempted() -> None:
                 yield {"type": "token", "content": "follow-up answer"}
                 yield {"type": "done"}
 
+
+        async def iter_goal_turn_chunks(self, msg: InboundMessage) -> AsyncIterator[dict[str, Any]]:
+            # The dashboard channel drives goal rounds through this entry point.
+            # With no goal active it is the plain turn.
+            async for chunk in self.iter_turn_chunks(msg):
+                yield chunk
     processor = _FakeProcessor()
     channel = WebSocketChannel(processor, hub=hub, steer=steer)  # type: ignore[arg-type]
     hub.register("conn-1", capture)

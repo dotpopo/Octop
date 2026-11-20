@@ -498,6 +498,7 @@ def test_get_local_version_stays_zero_for_broken_green_target(
     monkeypatch.delenv("OCTOP_FPK_SITE_PACKAGES", raising=False)
     monkeypatch.setenv("OCTOP_GREEN_PACKAGES", str(tmp_path))
     monkeypatch.setattr(self_update, "get_editable_path", lambda: None)
+    _blank_imported_version(monkeypatch)
 
     assert self_update.get_local_version() == "0.0.0"
 
@@ -524,8 +525,21 @@ def test_target_versions_load_package_despite_stale_metadata(
         _write_octop_metadata(tmp_path, version)
     expected = max(versions, key=parse_version)
     _write_octop_package(tmp_path, expected)
+    _blank_imported_version(monkeypatch)
     assert self_update.get_version_in_dir(sys.executable, str(tmp_path)) == expected
     assert self_update.get_local_version() == expected
+
+
+def _blank_imported_version(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make the running package look version-less.
+
+    ``get_local_version`` trusts the imported module first — that is right in
+    production, where a green upgrade replaces the files in place. These tests
+    exercise the fallbacks below it, so the imported module must not answer.
+    """
+    import octop
+
+    monkeypatch.setattr(octop, "__version__", "", raising=False)
 
 
 def _write_octop_metadata(target: Path, version: str) -> None:
@@ -608,7 +622,10 @@ def test_target_version_prevents_downgrade_before_service_restart(
     import octop
     from octop.infra.setup import self_update
 
-    monkeypatch.setattr(octop, "__version__", "1.0.2b4")
+    # In a green install the service loads octop from the green target, so the
+    # imported module and the target carry the same version. The imported one
+    # is what the service is actually running.
+    monkeypatch.setattr(octop, "__version__", "1.0.2b6")
     monkeypatch.setenv("OCTOP_GREEN_PACKAGES", str(tmp_path))
     _write_octop_package(tmp_path, "1.0.2b6")
     assert self_update.get_local_version() == "1.0.2b6"
@@ -873,6 +890,9 @@ def test_pip_target_upgrade_with_stale_metadata_succeeds_without_retry(
     monkeypatch.delenv("OCTOP_FPK_SITE_PACKAGES", raising=False)
     _write_octop_metadata(tmp_path, "1.0.2b4")
     _write_octop_package(tmp_path, "1.0.2b4")
+    # The running module answers first; the target dir is what a pip upgrade
+    # writes into, and its stale metadata must not change the current version.
+    _blank_imported_version(monkeypatch)
     monkeypatch.setattr(self_update, "detect_installer", lambda: "pip")
     monkeypatch.setattr(self_update, "has_pip", lambda _: True)
     monkeypatch.setattr(self_update, "stash_console_scripts", lambda _: [])

@@ -36,7 +36,9 @@ def test_schema_version_includes_user_groups(repos: RepoBundle) -> None:
             row["name"]
             for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
         }
-    assert version == 25
+    # The groups arrived in migration 023; later migrations only add more.
+    # Pinning an exact number broke on every schema bump.
+    assert version >= 23
     assert {"user_group", "user_group_member", "resource_group_grant"}.issubset(names)
 
 

@@ -80,8 +80,11 @@ def test_register_feishu_app_maps_sdk_result(monkeypatch: pytest.MonkeyPatch) ->
     assert captured["source"] == "octop"
     assert "name" not in captured["app_preset"]
     assert "avatar" not in captured["app_preset"]
-    assert sent["open_id"] == "ou_1"
-    assert sent["greeting"] == "hello"
+    # The greeting is a side effect of the CLI command, not of the
+    # registration itself: the credentials are handed back first, and the
+    # greeting runs afterwards on a worker thread so a slow network cannot
+    # hold the flow up.
+    assert sent == {}
     # No addons: the scan page skips the extra scope-confirmation step.
     assert "addons" not in captured
 

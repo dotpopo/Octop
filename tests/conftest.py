@@ -90,6 +90,11 @@ def _isolated_user_home(
         "OCTOP_CAPTCHA_V3_MIN_SCORE",
     ):
         monkeypatch.delenv(key, raising=False)
+    # OCTOP_HOME wins over HOME, and a developer's machine may point it at a
+    # real install. Left alone, the CLI would bootstrap against that install
+    # and refuse to overwrite it — the test then fails for a reason that has
+    # nothing to do with the code under test.
+    monkeypatch.delenv("OCTOP_HOME", raising=False)
     return home
 
 

@@ -19,6 +19,10 @@ from octop.infra.utils.ulid import new_ulid
 def fake_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path))
+    # OCTOP_HOME wins over Path.home(), and a machine may have it set to a
+    # real install. Without this the CLI would bootstrap against that
+    # install and refuse to overwrite it.
+    monkeypatch.setenv("OCTOP_HOME", str(tmp_path / ".octop"))
     return tmp_path
 
 

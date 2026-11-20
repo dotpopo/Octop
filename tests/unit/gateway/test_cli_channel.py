@@ -41,6 +41,12 @@ async def test_cli_channel_streams_chunks() -> None:
             yield {"type": "token", "content": "hello"}
             yield {"type": "done"}
 
+
+        async def iter_goal_turn_chunks(self, msg: InboundMessage) -> AsyncIterator[dict[str, Any]]:
+            # The dashboard channel drives goal rounds through this entry point.
+            # With no goal active it is the plain turn.
+            async for chunk in self.iter_turn_chunks(msg):
+                yield chunk
     channel = CliChannel(_FakeProcessor(), hub=hub)  # type: ignore[arg-type]
     hub.register("conn-1", capture)
 
