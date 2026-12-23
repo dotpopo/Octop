@@ -106,6 +106,7 @@ export default function ModelsPage() {
     resolvedModels,
     activeModel,
     explainModel,
+    explainReasoning,
     modelReasoning,
     loading,
     error,
@@ -416,6 +417,7 @@ export default function ModelsPage() {
             resolvedModels={resolvedModels}
             activeModel={activeModel}
             explainModel={explainModel}
+            explainReasoning={explainReasoning}
             modelReasoning={modelReasoning}
             providers={providers}
             onSaved={fetchAll}

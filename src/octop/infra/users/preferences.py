@@ -16,6 +16,7 @@ PREFERENCES_KEY_REMOTE_BROWSER_BOOKMARKS = "remote_browser_bookmarks"
 PREFERENCES_KEY_PREFERRED_MODEL = "preferred_model"
 PREFERENCES_KEY_EXPLAIN_MODEL = "explain_model"
 PREFERENCES_KEY_EXPLAIN_CONNECTOR = "explain_connector"
+PREFERENCES_KEY_EXPLAIN_REASONING = "explain_reasoning"
 PREFERENCES_KEY_MODEL_REASONING = "model_reasoning"
 PREFERENCES_KEY_TIMEZONE = "timezone"
 PREFERENCES_KEY_SIDEBAR_NAV = "sidebar_nav"
@@ -154,6 +155,20 @@ def get_explain_connector_from_json(raw: str | None) -> str | None:
     return value or None
 
 
+# How hard the model is allowed to think while explaining a selection.
+# ``off`` is the default: an explanation is short and the reader is waiting.
+EXPLAIN_REASONING_MODES = frozenset({"off", "low"})
+EXPLAIN_REASONING_DEFAULT = "off"
+
+
+def get_explain_reasoning_from_json(raw: str | None) -> str:
+    """The thinking budget for selection explanations. Defaults to ``off``."""
+    value = parse_preferences_json(raw).get(PREFERENCES_KEY_EXPLAIN_REASONING)
+    if isinstance(value, str) and value.strip().lower() in EXPLAIN_REASONING_MODES:
+        return value.strip().lower()
+    return EXPLAIN_REASONING_DEFAULT
+
+
 def normalize_reasoning_preference(value: Any) -> ModelReasoningPreference:
     if not isinstance(value, dict):
         return ModelReasoningPreference()
@@ -204,6 +219,7 @@ def merge_model_preferences_json(
     preferred_model: str | None | object = ...,
     explain_model: str | None | object = ...,
     explain_connector: str | None | object = ...,
+    explain_reasoning: str | None | object = ...,
     model_reasoning: dict[str, ModelReasoningPreference] | None = None,
 ) -> str:
     data = parse_preferences_json(current_raw)
@@ -236,6 +252,14 @@ def merge_model_preferences_json(
                     raise OctopError(ErrorCode.SLASH_BAD_ARGS, "invalid explain_connector")
                 data[PREFERENCES_KEY_EXPLAIN_CONNECTOR] = kind
                 data.pop(PREFERENCES_KEY_EXPLAIN_MODEL, None)
+    if explain_reasoning is not ...:
+        if explain_reasoning is None:
+            data.pop(PREFERENCES_KEY_EXPLAIN_REASONING, None)
+        else:
+            mode = str(explain_reasoning).strip().lower()
+            if mode not in EXPLAIN_REASONING_MODES:
+                raise OctopError(ErrorCode.SLASH_BAD_ARGS, "invalid explain_reasoning")
+            data[PREFERENCES_KEY_EXPLAIN_REASONING] = mode
     if model_reasoning is not None:
         data[PREFERENCES_KEY_MODEL_REASONING] = {
             ref: {"mode": pref.mode, "effort": pref.effort} for ref, pref in model_reasoning.items()

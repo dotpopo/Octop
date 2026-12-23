@@ -29,6 +29,8 @@ export interface UserPreferences {
   explain_model: string | null;
   /** The connector that answers a selection explanation. Exclusive with explain_model. */
   explain_connector: string | null;
+  /** Thinking budget for selection explanations: `off` or `low`. */
+  explain_reasoning: "off" | "low";
   model_reasoning: Record<
     string,
     { mode: "auto" | "enabled" | "disabled"; effort?: string | null }
@@ -44,6 +46,7 @@ export type PatchPreferencesBody = {
   preferred_model?: string | null;
   explain_model?: string | null;
   explain_connector?: string | null;
+  explain_reasoning?: "off" | "low" | null;
   model_reasoning?: UserPreferences["model_reasoning"];
   sidebar_nav?: SidebarNavLayoutPref | null;
   onboarding_completed?: boolean;

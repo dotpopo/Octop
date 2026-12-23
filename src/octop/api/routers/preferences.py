@@ -13,11 +13,13 @@ from octop.api.deps import current_user, get_server
 from octop.infra.connectors.catalog import get_catalog_entry
 from octop.infra.errors import ErrorCode, OctopError
 from octop.infra.users.preferences import (
+    EXPLAIN_REASONING_MODES,
     MAX_REMOTE_BROWSER_BOOKMARKS,
     PREFERENCES_KEY_TIMEZONE,
     ModelReasoningPreference,
     get_explain_connector_from_json,
     get_explain_model_from_json,
+    get_explain_reasoning_from_json,
     get_model_reasoning_from_json,
     get_onboarding_completed_from_json,
     get_preferred_model_from_json,
@@ -78,6 +80,10 @@ class PreferencesResponse(BaseModel):
         default=None,
         description="Per-user connector kind used to explain a selection. Exclusive with explain_model.",
     )
+    explain_reasoning: str = Field(
+        default="off",
+        description="Thinking budget for selection explanations: `off` or `low`.",
+    )
     model_reasoning: dict[str, ModelReasoningPreferenceModel] = Field(
         default_factory=dict,
         description="Per-model reasoning defaults for this user.",
@@ -102,6 +108,7 @@ class PatchPreferencesBody(BaseModel):
     preferred_model: str | None = None
     explain_model: str | None = None
     explain_connector: str | None = None
+    explain_reasoning: str | None = None
     model_reasoning: dict[str, ModelReasoningPreferenceModel] | None = None
     timezone: str | None = None
     sidebar_nav: SidebarNavLayoutModel | None = Field(
@@ -122,6 +129,7 @@ class PatchPreferencesBody(BaseModel):
                 "preferred_model",
                 "explain_model",
                 "explain_connector",
+                "explain_reasoning",
                 "model_reasoning",
                 "timezone",
                 "sidebar_nav",
@@ -155,6 +163,7 @@ def _response(row: Any) -> PreferencesResponse:
         preferred_model=get_preferred_model_from_json(raw),
         explain_model=get_explain_model_from_json(raw),
         explain_connector=get_explain_connector_from_json(raw),
+        explain_reasoning=get_explain_reasoning_from_json(raw),
         model_reasoning={
             ref: ModelReasoningPreferenceModel(mode=pref.mode, effort=pref.effort)
             for ref, pref in get_model_reasoning_from_json(raw).items()
@@ -196,6 +205,7 @@ async def patch_preferences(
         "preferred_model" in body.model_fields_set
         or "explain_model" in body.model_fields_set
         or "explain_connector" in body.model_fields_set
+        or "explain_reasoning" in body.model_fields_set
         or body.model_reasoning is not None
     ):
         preferred: str | None | object = ...
@@ -258,6 +268,16 @@ async def patch_preferences(
                         f"unknown connector kind: {kind}",
                     )
                 explain_connector = kind
+        explain_reasoning: str | None | object = ...
+        if "explain_reasoning" in body.model_fields_set:
+            explain_reasoning = body.explain_reasoning
+            if explain_reasoning is not None:
+                explain_reasoning = str(explain_reasoning).strip().lower()
+                if explain_reasoning not in EXPLAIN_REASONING_MODES:
+                    raise OctopError(
+                        ErrorCode.SLASH_BAD_ARGS,
+                        "invalid explain_reasoning",
+                    )
         reasoning = None
         if body.model_reasoning is not None:
             reasoning = {
@@ -269,6 +289,7 @@ async def patch_preferences(
             preferred_model=preferred,
             explain_model=explain,
             explain_connector=explain_connector,
+            explain_reasoning=explain_reasoning,
             model_reasoning=reasoning,
         )
     if "timezone" in body.model_fields_set:

@@ -108,6 +108,8 @@ export interface UseProvidersResult {
   activeModel: { provider_name: string; model: string };
   /** The model the user picked for explaining a selection. */
   explainModel: { provider_name: string; model: string };
+  /** Thinking budget for selection explanations: off (default) or low. */
+  explainReasoning: "off" | "low";
   modelReasoning: Record<
     string,
     { mode: "auto" | "enabled" | "disabled"; effort?: string | null }
@@ -130,6 +132,9 @@ export function useProviders(): UseProvidersResult {
     provider_name: "",
     model: "",
   });
+  const [explainReasoning, setExplainReasoning] = useState<"off" | "low">(
+    "off",
+  );
   const [modelReasoning, setModelReasoning] = useState<
     UseProvidersResult["modelReasoning"]
   >({});
@@ -206,6 +211,9 @@ export function useProviders(): UseProvidersResult {
           : null;
       const firstModel = resolved[0];
       const connectorExplain = preferences?.explain_connector || "";
+      setExplainReasoning(
+        preferences?.explain_reasoning === "low" ? "low" : "off",
+      );
       setExplainModel(
         connectorExplain
           ? { provider_name: "", model: "" }
@@ -238,6 +246,7 @@ export function useProviders(): UseProvidersResult {
     resolvedModels,
     activeModel,
     explainModel,
+    explainReasoning,
     modelReasoning,
     loading,
     error,

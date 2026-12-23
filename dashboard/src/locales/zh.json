@@ -4224,7 +4224,12 @@
     "useAsExplainModel": "用作解释模型",
     "explainModelEnabled": "已用作解释模型",
     "explainModelSet": "已将 {{model}} 设为解释模型",
-    "explainModelBadge": "解释"
+    "explainModelBadge": "解释",
+    "explainThinkingTooltip": "解释选词时模型的思考强度（默认关闭思考，回复更快）",
+    "explainThinkingOff": "关闭思考",
+    "explainThinkingLow": "低强度",
+    "explainThinkingOffSet": "解释时已关闭思考",
+    "explainThinkingLowSet": "解释时思考强度已设为低"
   },
   "advancedSettings": {
     "description": "管理运行配置和环境变量等高级选项。",

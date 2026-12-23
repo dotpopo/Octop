@@ -21,6 +21,7 @@ from octop.infra.text_assist import require_host_models, run_text_assist
 from octop.infra.users.preferences import (
     get_explain_connector_from_json,
     get_explain_model_from_json,
+    get_explain_reasoning_from_json,
 )
 from octop.infra.utils.locale import resolve_request_locale
 
@@ -74,6 +75,7 @@ async def explain_text(
     raw = row.preferences_json if row else None
     saved_model = get_explain_model_from_json(raw)
     saved_connector = get_explain_connector_from_json(raw)
+    explain_reasoning = get_explain_reasoning_from_json(raw)
 
     # A model in the request overrides the saved choice for this call only.
     model = (body.model or "").strip() or saved_model
@@ -97,6 +99,9 @@ async def explain_text(
             text=draft,
             locale=resolve_request_locale(request),
             default_model=model,
+            reasoning_capability=registry.providers.get_model_reasoning_capability(model),
+            reasoning_mode="disabled" if explain_reasoning == "off" else "enabled",
+            reasoning_effort=None if explain_reasoning == "off" else "low",
         )
         return ExplainResponse(text=answer, model=model, source="model")
 

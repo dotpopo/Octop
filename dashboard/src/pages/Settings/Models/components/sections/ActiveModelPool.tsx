@@ -28,6 +28,8 @@ interface ActiveModelPoolProps {
   activeModel: ActiveModel;
   /** The model that answers a selection explanation. */
   explainModel: ActiveModel;
+  /** Thinking budget for selection explanations: off (default) or low. */
+  explainReasoning: "off" | "low";
   providers: ProviderRow[];
   modelReasoning: Record<
     string,
@@ -47,6 +49,7 @@ export function ActiveModelPool({
   resolvedModels,
   activeModel,
   explainModel,
+  explainReasoning,
   providers,
   modelReasoning,
   onSaved,
@@ -131,6 +134,22 @@ export function ActiveModelPool({
       );
     } finally {
       setSetting(null);
+    }
+  };
+
+  const handleSetExplainReasoning = async (mode: "off" | "low") => {
+    try {
+      await preferencesApi.patch({ explain_reasoning: mode });
+      message.success(
+        mode === "off"
+          ? t("models.explainThinkingOffSet")
+          : t("models.explainThinkingLowSet"),
+      );
+      await onSaved();
+    } catch (err) {
+      message.error(
+        err instanceof Error ? err.message : t("common.saveFailed"),
+      );
     }
   };
 
@@ -312,9 +331,30 @@ export function ActiveModelPool({
             <Info size={14} className={styles.poolInfoIcon} />
           </Tooltip>
         </div>
-        <Tag color="green" className={styles.poolCountTag}>
-          {t("models.modelCount", { count: resolvedModels.length })}
-        </Tag>
+        <div className={styles.poolHeaderRight}>
+          <Tooltip title={t("models.explainThinkingTooltip")}>
+            <Segmented
+              size="small"
+              value={explainReasoning}
+              options={[
+                {
+                  value: "off",
+                  label: t("models.explainThinkingOff", "关闭思考"),
+                },
+                {
+                  value: "low",
+                  label: t("models.explainThinkingLow", "低强度"),
+                },
+              ]}
+              onChange={(value) =>
+                void handleSetExplainReasoning(value as "off" | "low")
+              }
+            />
+          </Tooltip>
+          <Tag color="green" className={styles.poolCountTag}>
+            {t("models.modelCount", { count: resolvedModels.length })}
+          </Tag>
+        </div>
       </div>
 
       <p className={styles.poolDesc}>{t("models.autoRouteDesc")}</p>

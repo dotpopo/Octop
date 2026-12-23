@@ -7,6 +7,7 @@ import logging
 from typing import Any, Literal, get_args
 
 from octop.i18n import tr
+from octop.infra.agents.providers.reasoning import reasoning_request_parameters
 from octop.infra.errors import ErrorCode, OctopError
 from octop.infra.utils.llm_text import strip_thinking
 from octop.infra.utils.locale import Locale, normalize_locale
@@ -90,6 +91,9 @@ async def run_text_assist(
     context: dict[str, Any] | None = None,
     locale: str | Locale = "en",
     default_model: str | None = None,
+    reasoning_capability: dict[str, Any] | None = None,
+    reasoning_mode: str | None = None,
+    reasoning_effort: str | None = None,
 ) -> str:
     """Polish or generate short copy for a known assist kind.
 
@@ -98,6 +102,11 @@ async def run_text_assist(
     from the name.
     ``default_model`` is forwarded to harness: omit it or pass ``auto`` and
     ``ChatModelFactory.get_for`` selects the model.
+
+    When *reasoning_capability* is given, *reasoning_mode* and
+    *reasoning_effort* are translated into the provider's own request fields
+    (thinking switch / reasoning effort) and bound to the model for this call
+    only. Models that cannot toggle thinking keep their default.
     """
     if kind not in ASSIST_KINDS:
         raise OctopError(ErrorCode.SLASH_BAD_ARGS, f"unknown assist kind: {kind}")
@@ -116,6 +125,15 @@ async def run_text_assist(
         raise OctopError(ErrorCode.SLASH_BAD_ARGS, f"unknown assist kind: {kind}")
 
     access = models.get(default_model)
+    if reasoning_capability is not None:
+        access = _apply_reasoning(
+            access,
+            reasoning_request_parameters(
+                reasoning_capability,
+                mode=reasoning_mode,
+                effort=reasoning_effort,
+            ),
+        )
     system, user = _prompt_pair(kind=kind, text=draft, name=name, locale=loc)
     model_ref = getattr(access, "model_ref", "")
     try:
@@ -133,6 +151,36 @@ async def run_text_assist(
     if not polished:
         raise OctopError(ErrorCode.INTERNAL_ERROR, "model returned empty text assist result")
     return polished
+
+
+def _apply_reasoning(access: Any, overrides: dict[str, Any]) -> Any:
+    """Bind provider-specific reasoning fields to one call's model copy.
+
+    Mirrors the chat path's reasoning middleware: model fields are copied,
+    ``extra_body`` is merged so provider switches (``thinking``,
+    ``enable_thinking``) ride alongside any existing body fields.
+    """
+    if not overrides:
+        return access
+    model = getattr(access, "chat_model", None)
+    if model is None or not hasattr(model, "model_copy"):
+        return access
+    updates = dict(overrides.get("model_fields") or {})
+    extra = overrides.get("extra_body")
+    if isinstance(extra, dict) and extra and hasattr(model, "extra_body"):
+        current = dict(getattr(model, "extra_body", None) or {})
+        current.update(extra)
+        updates["extra_body"] = current
+    if not updates:
+        return access
+    copied = model.model_copy(update=updates)
+    from octop_harness.llm.access import ModelAccess
+
+    return ModelAccess(
+        model_ref=getattr(access, "model_ref", ""),
+        chat_model=copied,
+        get_protocol=lambda _name: None,  # unused by ainvoke_text
+    )
 
 
 __all__ = ["ASSIST_KINDS", "AssistKind", "require_host_models", "run_text_assist"]

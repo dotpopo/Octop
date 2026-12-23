@@ -4224,7 +4224,12 @@
     "useAsExplainModel": "Use for explaining selections",
     "explainModelEnabled": "Used for explaining selections",
     "explainModelSet": "{{model}} now answers selection explanations",
-    "explainModelBadge": "Explain"
+    "explainModelBadge": "Explain",
+    "explainThinkingTooltip": "Thinking budget for selection explanations (off by default for a faster reply)",
+    "explainThinkingOff": "Thinking off",
+    "explainThinkingLow": "Low effort",
+    "explainThinkingOffSet": "Thinking is off for explanations",
+    "explainThinkingLowSet": "Thinking effort is low for explanations"
   },
   "advancedSettings": {
     "description": "Manage runtime configuration and environment variables.",

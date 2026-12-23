@@ -17,6 +17,7 @@ from octop.infra.users.preferences import (
     PREFERENCES_KEY_EXPLAIN_MODEL,
     get_explain_connector_from_json,
     get_explain_model_from_json,
+    get_explain_reasoning_from_json,
     merge_model_preferences_json,
 )
 
@@ -79,3 +80,25 @@ def test_the_readers_report_what_was_stored() -> None:
     merged = merge_model_preferences_json(merged, explain_model="intern/deepseek-v4.1-flash-1017")
     assert get_explain_model_from_json(merged) == "intern/deepseek-v4.1-flash-1017"
     assert get_explain_connector_from_json(merged) is None
+
+
+def test_explain_reasoning_defaults_to_off() -> None:
+    assert get_explain_reasoning_from_json(None) == "off"
+    assert get_explain_reasoning_from_json("{}") == "off"
+
+
+def test_explain_reasoning_accepts_low() -> None:
+    merged = merge_model_preferences_json(None, explain_reasoning="low")
+    assert get_explain_reasoning_from_json(merged) == "low"
+
+
+def test_explain_reasoning_rejects_unknown_mode() -> None:
+    with pytest.raises(OctopError) as excinfo:
+        merge_model_preferences_json(None, explain_reasoning="high")
+    assert excinfo.value.code == ErrorCode.SLASH_BAD_ARGS
+
+
+def test_clearing_explain_reasoning_restores_the_default() -> None:
+    merged = merge_model_preferences_json(None, explain_reasoning="low")
+    merged = merge_model_preferences_json(merged, explain_reasoning=None)
+    assert get_explain_reasoning_from_json(merged) == "off"
