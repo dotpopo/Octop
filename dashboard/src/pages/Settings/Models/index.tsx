@@ -105,6 +105,7 @@ export default function ModelsPage() {
     presets,
     resolvedModels,
     activeModel,
+    explainModel,
     modelReasoning,
     loading,
     error,
@@ -414,6 +415,7 @@ export default function ModelsPage() {
           <ActiveModelPool
             resolvedModels={resolvedModels}
             activeModel={activeModel}
+            explainModel={explainModel}
             modelReasoning={modelReasoning}
             providers={providers}
             onSaved={fetchAll}

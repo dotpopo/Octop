@@ -16,6 +16,7 @@ logger = logging.getLogger(__name__)
 AssistKind = Literal[
     "chat.prompt",
     "chat.thread_title",
+    "text.explain",
     "expert.description",
     "expert.welcome_message",
     "team.description",
@@ -35,7 +36,7 @@ AssistKind = Literal[
 ]
 
 ASSIST_KINDS: frozenset[str] = frozenset(get_args(AssistKind))
-_TEXT_KINDS: frozenset[str] = frozenset({"chat.prompt", "chat.thread_title"})
+_TEXT_KINDS: frozenset[str] = frozenset({"chat.prompt", "chat.thread_title", "text.explain"})
 _FORM_KINDS: frozenset[str] = ASSIST_KINDS - _TEXT_KINDS
 _TIMEOUT_SECONDS = 30.0
 

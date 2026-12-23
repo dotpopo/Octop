@@ -21,6 +21,7 @@ import InvitePage from "./pages/Invite";
 import SharedConversation from "./pages/SharedConversation";
 import AuthGuard from "./components/AuthGuard";
 import DesktopWindowDragBand from "./components/DesktopWindowDragBand";
+import { SelectionExplainHost } from "./components/SelectionExplainHost";
 import WindowsAppMenu from "./components/WindowsAppMenu";
 import OctopSpinner from "./components/OctopSpinner";
 import { AntdAppProvider } from "./components/AntdAppProvider";
@@ -137,6 +138,8 @@ function ThemedApp() {
               strip has to live above the router, not only inside the shell. */}
           <DesktopWindowDragBand />
           <WindowsAppMenu />
+          {/* Explains whatever the user selects, wherever they read it. */}
+          <SelectionExplainHost />
           <Routes>
             <Route path="/login" element={<LoginPage />} />
             <Route path="/login/oidc/complete" element={<OidcComplete />} />

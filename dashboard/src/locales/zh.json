@@ -284,7 +284,8 @@
     "KNOWLEDGE_MOVE_BUSY": "其中有文档正在建立索引，完成后再移动到其他知识库。",
     "BACKEND_TYPE_NOT_ALLOWED": "该账号不能使用这些后端类型：{{types}}。",
     "APP_CONFIG_INVALID": "配置无效：{{detail}}。",
-    "TEAM_DRAFT_INVALID": "团队模板不可用：至少两位专家、最多六位，名称不能为空"
+    "TEAM_DRAFT_INVALID": "团队模板不可用：至少两位专家、最多六位，名称不能为空",
+    "CONNECTOR_DISABLED": "该连接器未启用。"
   },
   "nav": {
     "chat": "对话",
@@ -2286,6 +2287,19 @@
       "live": "正在回答…"
     }
   },
+  "selection": {
+    "toolbar": {
+      "label": "选中文字操作",
+      "explain": "解释",
+      "copy": "复制",
+      "close": "关闭"
+    },
+    "explain": {
+      "title": "解释",
+      "close": "关闭",
+      "loading": "正在解释…"
+    }
+  },
   "tools": {
     "unknown": "未知工具",
     "read_file": "读取文件",
@@ -4206,7 +4220,11 @@
     "magpieRefreshRemoveAll": "Magpie 返回了空目录。确认后将移除全部已保存模型。",
     "magpieRefreshUnchanged": "Magpie 目录与已保存模型一致。",
     "magpieRefreshSaved": "已更新 Magpie 模型。",
-    "magpieFailoverNote": "Magpie 不可达时，AUTO 会改用其他有权限且模态、上下文容量兼容的模型。显式固定的模型不会切换，Octop 会提示失败，便于你改选保留的供应商。"
+    "magpieFailoverNote": "Magpie 不可达时，AUTO 会改用其他有权限且模态、上下文容量兼容的模型。显式固定的模型不会切换，Octop 会提示失败，便于你改选保留的供应商。",
+    "useAsExplainModel": "用作解释模型",
+    "explainModelEnabled": "已用作解释模型",
+    "explainModelSet": "已将 {{model}} 设为解释模型",
+    "explainModelBadge": "解释"
   },
   "advancedSettings": {
     "description": "管理运行配置和环境变量等高级选项。",
@@ -7422,7 +7440,13 @@
     "weknoraStep1": "打开 WeKnora 并创建 API Key",
     "weknoraStep2": "检测本机服务，或手动填写部署地址",
     "oauthCancelled": "已取消授权",
-    "authorizing": "正在等待授权…"
+    "authorizing": "正在等待授权…",
+    "useAsExplainSource": "用于解释选词",
+    "explainSourceOn": "正在用于解释选词，点击取消",
+    "explainSourceOff": "用于解释选词",
+    "explainSourceEnabled": "已用于解释选词",
+    "explainSourceDisabled": "已取消用于解释选词",
+    "explainSourceFailed": "更新失败"
   },
   "mbtiPage": {
     "pickAgent": "请先选择一个专家"

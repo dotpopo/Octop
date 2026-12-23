@@ -611,7 +611,8 @@
     "WEBAUTHN_CONFIG_INVALID": "还不能使用通行密钥。请管理员在「应用设置 → 通行密钥」填写本站域名和完整网址。如果已经填过，请改用登记的那个网址打开。用 localhost 打开则不用填。",
     "WEBAUTHN_INVALID_DOMAIN": "通行密钥需要有效域名。请通过 http://localhost 打开（不要用 127.0.0.1 等 IP 地址）。",
     "WEBAUTHN_LOGIN_DISABLED": "登录页的通行密钥登录已关闭。管理员可在「应用设置 → 通行密钥」中开启。",
-    "TEAM_DRAFT_INVALID": "团队模板不可用：至少两位专家、最多六位，名称不能为空"
+    "TEAM_DRAFT_INVALID": "团队模板不可用：至少两位专家、最多六位，名称不能为空",
+    "CONNECTOR_DISABLED": "该连接器未启用。"
   },
   "desktop": {
     "install_log_deps": "正在安装 Python 依赖…",
@@ -1211,6 +1212,12 @@
           "user_polish": "角色名称：{name}\n请润色以下角色描述。尽量保持与草稿相同的语言；否则使用本指令的语言。\n\n---\n{text}\n---",
           "user_generate": "角色名称：{name}\n请仅根据名称，为该角色写一句简短描述。"
         }
+      },
+      "text": {
+        "explain": {
+          "system": "你是一个简洁的解释助手。用户给出一段选中的文字，你的任务是解释它的含义。\n硬性规则：\n- 直接给出解释，不要复述原文、不要复述问题。\n- 先用一句话说清它是什么，再补充必要的要点。\n- 不要寒暄、不要前言后语、不要客套。\n- 保留原文语言（例如原文是中文就用中文解释）。\n- 只输出解释正文。",
+          "user": "解释下面这段内容：\n\n---\n{text}\n---"
+        }
       }
     }
   },
@@ -1226,6 +1233,9 @@
     "datasets_required": "请先通过 list_datasets 选择 dataset_ids，或配置默认知识库 ID，再进行检索。",
     "invalid_id": "请提供有效的 {field}。",
     "unknown_tool": "未知的 RAGFlow 工具：{name}"
+  },
+  "doubao_work": {
+    "token_required": "请填写豆包 Cookie（sessionid）。"
   },
   "migrate": {
     "not_found": "未找到 {source} 的安装目录，请用 --from 指定。",

@@ -26,6 +26,7 @@ from octop.infra.connectors.builder import (
 from octop.infra.connectors.catalog import (
     catalog_entry_to_dict,
     get_catalog_entry,
+    is_inprocess_gateway,
     list_catalog,
 )
 from octop.infra.connectors.custom_mcp import (
@@ -47,6 +48,7 @@ from octop.infra.connectors.gateway.cli_install import (
     install_connector_cli,
 )
 from octop.infra.connectors.gateway.feishu_user_auth import live_user_auth_preview
+from octop.infra.connectors.gateway.protocol import handle_mcp_request
 from octop.infra.connectors.oauth import (
     auth_info_for_kind,
     delete_oauth_ctx,
@@ -147,6 +149,14 @@ class ExchangeAuthCodeBody(BaseModel):
 class TestCredentialsBody(BaseModel):
     kind: str
     credentials: dict[str, Any] = Field(default_factory=dict)
+
+
+class CallConnectorToolBody(BaseModel):
+    """A direct tool call against one of the caller's connector instances."""
+
+    kind: str = Field(description="Connector kind, e.g. doubao-work.")
+    tool: str = Field(description="Tool name exposed by that connector.")
+    arguments: dict[str, Any] = Field(default_factory=dict)
 
 
 class FeishuUserAuthStartBody(BaseModel):
@@ -1196,6 +1206,78 @@ async def test_instance(
     except Exception as exc:
         logger.exception("connector test failed for %s", instance_id)
         return {"ok": False, "error": str(exc)}
+
+
+@router.post("/connectors/call-tool", summary="Call a connector tool directly")
+async def call_connector_tool(
+    body: CallConnectorToolBody,
+    user: Any = Depends(current_user),
+    server: Any = Depends(get_server),
+) -> dict[str, Any]:
+    """Call one tool of the caller's own connector instance.
+
+    Connectors normally reach an agent, which calls them as tools. This route
+    is for the dashboard calling one directly — the text-selection explain
+    panel, for instance — so the caller does not have to open a chat to use
+    the connector it already paid for.
+
+    The instance is the caller's own: the kind resolves to that user's
+    instance, and its stored credentials decide whose account is charged.
+    An instance the user deactivated is not callable.
+    """
+    entry = get_catalog_entry(body.kind)
+    if entry is None:
+        raise OctopError(ErrorCode.CONNECTOR_KIND_UNSUPPORTED, body.kind)
+    if not is_inprocess_gateway(entry):
+        raise OctopError(
+            ErrorCode.CONNECTOR_KIND_UNSUPPORTED,
+            "only in-process gateway connectors can be called directly",
+        )
+
+    repo = server.services.repos.connector_repo
+    inst = repo.get_by_user_kind(user.id, body.kind)
+    if inst is None:
+        raise OctopError(
+            ErrorCode.CONNECTOR_NOT_FOUND,
+            f"no {body.kind} instance for this user",
+        )
+    if inst.status != "active":
+        raise OctopError(
+            ErrorCode.CONNECTOR_DISABLED,
+            f"the {body.kind} connector is not enabled",
+        )
+
+    svc = _connector_service(server)
+    creds = await svc.ensure_fresh_credentials(inst.instance_id, inst.kind)
+    if not creds:
+        raise OctopError(ErrorCode.CONNECTOR_INVALID_CREDENTIALS, "missing credentials")
+
+    response = handle_mcp_request(
+        kind=inst.kind,
+        creds=creds,
+        body={
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {"name": body.tool, "arguments": body.arguments},
+        },
+    )
+    result = response.get("result") if isinstance(response, dict) else None
+    if not isinstance(result, dict):
+        raise OctopError(ErrorCode.INTERNAL_ERROR, "connector call failed")
+    if result.get("isError"):
+        message = "connector call failed"
+        content = result.get("content")
+        if isinstance(content, list) and content:
+            first = content[0]
+            if isinstance(first, dict) and first.get("text"):
+                message = str(first["text"])
+        raise OctopError(ErrorCode.INTERNAL_ERROR, message)
+    content = result.get("content") or []
+    text = ""
+    if content and isinstance(content[0], dict):
+        text = str(content[0].get("text") or "")
+    return {"text": text}
 
 
 @router.post("/connectors/test-credentials", summary="Test credentials")

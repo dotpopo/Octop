@@ -4,8 +4,9 @@ import {
   SharedResourceBadge,
 } from "../../../components/SharedResourceBadge";
 
-import { Trash2 } from "lucide-react";
+import { Sparkles, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import cx from "classnames";
 
 import {
   connectorsApi,
@@ -19,6 +20,12 @@ import styles from "./index.module.less";
 interface ConnectorInstanceCardProps {
   instance: ConnectorInstance;
   catalogEntry: ConnectorCatalogEntry | undefined;
+  /** True when this connector answers selection explanations. */
+  isExplainSource?: boolean;
+  onExplainSourceChange?: (
+    kind: string,
+    enabled: boolean,
+  ) => void | Promise<void>;
   onEdit: (instance: ConnectorInstance) => void;
   onChanged: () => void | Promise<void>;
 }
@@ -26,6 +33,8 @@ interface ConnectorInstanceCardProps {
 export function ConnectorInstanceCard({
   instance,
   catalogEntry,
+  isExplainSource,
+  onExplainSourceChange,
   onEdit,
   onChanged,
 }: ConnectorInstanceCardProps) {
@@ -68,6 +77,22 @@ export function ConnectorInstanceCard({
     } catch (error) {
       console.error(error);
       message.error(t("connectors.toggleFailed", "更新失败"));
+    }
+  };
+
+  const handleToggleExplain = async (enabled: boolean) => {
+    if (!onExplainSourceChange) return;
+    try {
+      await onExplainSourceChange(instance.kind, enabled);
+      message.success(
+        enabled
+          ? t("connectors.explainSourceEnabled", "已用于解释选词")
+          : t("connectors.explainSourceDisabled", "已取消用于解释选词"),
+      );
+      await onChanged();
+    } catch (error) {
+      console.error("Failed to set explain source:", error);
+      message.error(t("connectors.explainSourceFailed", "更新失败"));
     }
   };
 
@@ -145,6 +170,34 @@ export function ConnectorInstanceCard({
             onClick={(e) => e.stopPropagation()}
             onKeyDown={(e) => e.stopPropagation()}
           >
+            {onExplainSourceChange ? (
+              <Tooltip
+                title={
+                  isExplainSource
+                    ? t(
+                        "connectors.explainSourceOn",
+                        "正在用于解释选词，点击取消",
+                      )
+                    : t("connectors.explainSourceOff", "用于解释选词")
+                }
+                mouseEnterDelay={0.5}
+              >
+                <button
+                  type="button"
+                  className={cx(styles.instanceCardDelBtn, {
+                    [styles.explainSourceBtn]: isExplainSource,
+                  })}
+                  onClick={() => void handleToggleExplain(!isExplainSource)}
+                  aria-pressed={!!isExplainSource}
+                  aria-label={t(
+                    "connectors.useAsExplainSource",
+                    "用于解释选词",
+                  )}
+                >
+                  <Sparkles size={13} />
+                </button>
+              </Tooltip>
+            ) : null}
             <Tooltip title={t("common.delete")} mouseEnterDelay={0.5}>
               <button
                 type="button"

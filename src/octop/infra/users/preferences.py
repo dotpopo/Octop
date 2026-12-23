@@ -14,6 +14,8 @@ from octop.infra.utils.url import normalize_nav_url
 MAX_REMOTE_BROWSER_BOOKMARKS = 12
 PREFERENCES_KEY_REMOTE_BROWSER_BOOKMARKS = "remote_browser_bookmarks"
 PREFERENCES_KEY_PREFERRED_MODEL = "preferred_model"
+PREFERENCES_KEY_EXPLAIN_MODEL = "explain_model"
+PREFERENCES_KEY_EXPLAIN_CONNECTOR = "explain_connector"
 PREFERENCES_KEY_MODEL_REASONING = "model_reasoning"
 PREFERENCES_KEY_TIMEZONE = "timezone"
 PREFERENCES_KEY_SIDEBAR_NAV = "sidebar_nav"
@@ -133,6 +135,25 @@ def get_preferred_model_from_json(raw: str | None) -> str | None:
     return normalize_model_ref(parse_preferences_json(raw).get(PREFERENCES_KEY_PREFERRED_MODEL))
 
 
+def get_explain_model_from_json(raw: str | None) -> str | None:
+    """The model the user picked for explaining a selection, if any."""
+    return normalize_model_ref(parse_preferences_json(raw).get(PREFERENCES_KEY_EXPLAIN_MODEL))
+
+
+def get_explain_connector_from_json(raw: str | None) -> str | None:
+    """The connector the user picked for explaining a selection, if any.
+
+    Only one explain source is active at a time: a model from the pool, or a
+    connector. The two are exclusive, so the answer never depends on which
+    one was configured last.
+    """
+    value = parse_preferences_json(raw).get(PREFERENCES_KEY_EXPLAIN_CONNECTOR)
+    if not isinstance(value, str):
+        return None
+    value = value.strip()
+    return value or None
+
+
 def normalize_reasoning_preference(value: Any) -> ModelReasoningPreference:
     if not isinstance(value, dict):
         return ModelReasoningPreference()
@@ -181,6 +202,8 @@ def merge_model_preferences_json(
     current_raw: str | None,
     *,
     preferred_model: str | None | object = ...,
+    explain_model: str | None | object = ...,
+    explain_connector: str | None | object = ...,
     model_reasoning: dict[str, ModelReasoningPreference] | None = None,
 ) -> str:
     data = parse_preferences_json(current_raw)
@@ -192,6 +215,27 @@ def merge_model_preferences_json(
             if ref is None:
                 raise OctopError(ErrorCode.SLASH_BAD_ARGS, "invalid preferred_model")
             data[PREFERENCES_KEY_PREFERRED_MODEL] = ref
+    # The two explain sources are exclusive: picking one clears the other, so
+    # there is never a question of which one wins.
+    if explain_model is not ... or explain_connector is not ...:
+        if explain_model is not ...:
+            if explain_model is None:
+                data.pop(PREFERENCES_KEY_EXPLAIN_MODEL, None)
+            else:
+                ref = normalize_model_ref(explain_model)
+                if ref is None:
+                    raise OctopError(ErrorCode.SLASH_BAD_ARGS, "invalid explain_model")
+                data[PREFERENCES_KEY_EXPLAIN_MODEL] = ref
+                data.pop(PREFERENCES_KEY_EXPLAIN_CONNECTOR, None)
+        if explain_connector is not ...:
+            if explain_connector is None:
+                data.pop(PREFERENCES_KEY_EXPLAIN_CONNECTOR, None)
+            else:
+                kind = str(explain_connector).strip()
+                if not kind:
+                    raise OctopError(ErrorCode.SLASH_BAD_ARGS, "invalid explain_connector")
+                data[PREFERENCES_KEY_EXPLAIN_CONNECTOR] = kind
+                data.pop(PREFERENCES_KEY_EXPLAIN_MODEL, None)
     if model_reasoning is not None:
         data[PREFERENCES_KEY_MODEL_REASONING] = {
             ref: {"mode": pref.mode, "effort": pref.effort} for ref, pref in model_reasoning.items()

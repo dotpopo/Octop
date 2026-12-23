@@ -979,6 +979,57 @@
       ]
     },
     {
+      "kind": "doubao-work",
+      "name": {
+        "en": "Doubao Work",
+        "zh": "豆包工作"
+      },
+      "description": {
+        "en": "Use your own Doubao Work subscription to explain, summarize and translate text; the desktop client is not needed",
+        "zh": "用你自己的豆包工作订阅来解释、总结和翻译文本；无需安装或启动桌面客户端"
+      },
+      "auth_kind": "custom_fields",
+      "doc_url": "https://www.doubao.com/chat/",
+      "icon": "doubao-work",
+      "color": "#4D6BFE",
+      "phase": "available",
+      "mcp_mode": "gateway",
+      "category": "productivity",
+      "guide_url": "https://www.doubao.com/chat/",
+      "manual_url": "https://www.doubao.com/chat/",
+      "auth_hint": {
+        "en": "Sign in at doubao.com, copy the Cookie from the browser developer tools, and paste it below",
+        "zh": "先在 doubao.com 登录，在浏览器开发者工具里复制 Cookie，粘贴到下方"
+      },
+      "credential_fields": [
+        {
+          "key": "token",
+          "label": {
+            "en": "Doubao Cookie (sessionid)",
+            "zh": "豆包 Cookie（sessionid）"
+          },
+          "field_type": "password",
+          "required": true,
+          "secret": true,
+          "placeholder": {
+            "en": "sessionid=...",
+            "zh": "sessionid=..."
+          },
+          "help": {
+            "en": "Open doubao.com in your browser, sign in, then in the developer tools copy the Cookie header. It is stored encrypted and never leaves this server.",
+            "zh": "在浏览器打开 doubao.com 登录，在开发者工具里复制 Cookie 请求头。凭证会加密存储，不会离开本服务器。"
+          }
+        }
+      ],
+      "allowed_tools": [
+        "explain_text",
+        "summarize_text",
+        "translate_text",
+        "ask_doubao",
+        "list_doubao_models"
+      ]
+    },
+    {
       "kind": "dify",
       "name": {
         "en": "Dify",

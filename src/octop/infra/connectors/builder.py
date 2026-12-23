@@ -569,6 +569,14 @@ def validate_create_credentials(
             if "/mcp/server/" not in mcp_url or not mcp_url.rstrip("/").endswith("/mcp"):
                 raise ValueError("mcp_url must be a Dify MCP Server URL ending in /mcp")
             return {"mcp_url": mcp_url}
+        if entry.kind == "doubao-work":
+            # The cookie is the whole credential: it identifies the account whose
+            # Doubao Work allowance gets spent. Nothing else is needed, and
+            # nothing else is stored.
+            token = str(credentials.get("token") or "").strip()
+            if not token:
+                raise ValueError(tr("doubao_work.token_required"))
+            return {"token": token}
         raise ValueError(f"unsupported custom_fields connector kind: {kind}")
 
     raise ValueError(f"unsupported auth_kind: {entry.auth_kind}")

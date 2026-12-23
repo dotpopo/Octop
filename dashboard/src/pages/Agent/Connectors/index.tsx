@@ -30,6 +30,7 @@ import {
   ResourceVisibilityGate,
 } from "../../../components/ResourceVisibilityFields";
 import { TextAssistBar } from "../../../components/TextAssistBar";
+import { preferencesApi } from "../../../api/modules/preferences";
 import type { ResourceVisibilityMode } from "../../../api/modules/userGroups";
 import { useCurrentUser } from "../../../hooks/useCurrentUser";
 import { useIsMobile } from "../../../hooks/useIsMobile";
@@ -2376,6 +2377,24 @@ export default function ConnectorsPage() {
     string | null
   >(null);
   const { catalog, instances, loading, refresh } = useConnectorInstances();
+  // Which connector answers selection explanations. Only one source is
+  // active at a time, so the reader always knows who answers.
+  const [explainConnector, setExplainConnector] = useState<string | null>(null);
+  useEffect(() => {
+    void preferencesApi
+      .get()
+      .then((prefs) => setExplainConnector(prefs.explain_connector ?? null))
+      .catch(() => setExplainConnector(null));
+  }, []);
+  const handleExplainSourceChange = useCallback(
+    async (kind: string, enabled: boolean) => {
+      await preferencesApi.patch({
+        explain_connector: enabled ? kind : null,
+      });
+      setExplainConnector(enabled ? kind : null);
+    },
+    [],
+  );
   const user = useCurrentUser();
   const visibleConnectorTabs = useMemo(
     () =>
@@ -2634,6 +2653,8 @@ export default function ConnectorsPage() {
                         catalogEntry={catalog.find(
                           (entry) => entry.kind === instance.kind,
                         )}
+                        isExplainSource={explainConnector === instance.kind}
+                        onExplainSourceChange={handleExplainSourceChange}
                         onEdit={(item) => {
                           if (item.kind === "custom-mcp") {
                             setCustomFocusServerName(item.mcp_server_name);

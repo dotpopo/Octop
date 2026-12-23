@@ -9,12 +9,13 @@ from octop.infra.connectors.gateway.adapters import (
     baidu_map,
     ctrip_wendao,
     dingtalk_cli,
+    doubao_work,
     expert_forge,
     feishu_cli,
     fliggy,
     meituan_travel,
-    octop_kb,
     obsidian_cli,
+    octop_kb,
     qq_mail,
     qq_music,
     ragflow,
@@ -37,6 +38,7 @@ class GatewayAdapter(Protocol):
 
 _ADAPTERS: dict[str, GatewayAdapter] = {
     "agently-cli": agently_cli,
+    "doubao-work": doubao_work,
     "qq-mail": qq_mail,
     "qq-music": qq_music,
     "fliggy": fliggy,

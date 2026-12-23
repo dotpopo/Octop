@@ -744,6 +744,8 @@ class UserManager:
         username: str,
         *,
         preferred_model: str | None | object = ...,
+        explain_model: str | None | object = ...,
+        explain_connector: str | None | object = ...,
         model_reasoning: dict[str, ModelReasoningPreference] | None = None,
     ) -> None:
         row = self._services.user_repo.get_by_username(username)
@@ -752,6 +754,8 @@ class UserManager:
         merged = merge_model_preferences_json(
             row.preferences_json,
             preferred_model=preferred_model,
+            explain_model=explain_model,
+            explain_connector=explain_connector,
             model_reasoning=model_reasoning,
         )
         self._services.user_repo.set_preferences_json(row.id, merged)

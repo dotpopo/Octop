@@ -284,7 +284,8 @@
     "KNOWLEDGE_MOVE_BUSY": "Some of these documents are still being indexed. Move them to another knowledge base once indexing finishes.",
     "BACKEND_TYPE_NOT_ALLOWED": "This account cannot use backend type {{types}}.",
     "APP_CONFIG_INVALID": "Invalid configuration: {{detail}}.",
-    "TEAM_DRAFT_INVALID": "That team template is not usable: two to six experts, and a name"
+    "TEAM_DRAFT_INVALID": "That team template is not usable: two to six experts, and a name",
+    "CONNECTOR_DISABLED": "This connector is not enabled."
   },
   "nav": {
     "chat": "Conversation",
@@ -2286,6 +2287,19 @@
       "live": "Answering…"
     }
   },
+  "selection": {
+    "toolbar": {
+      "label": "Selection actions",
+      "explain": "Explain",
+      "copy": "Copy",
+      "close": "Close"
+    },
+    "explain": {
+      "title": "Explain",
+      "close": "Close",
+      "loading": "Explaining…"
+    }
+  },
   "tools": {
     "unknown": "Unknown tool",
     "read_file": "Read file",
@@ -4206,7 +4220,11 @@
     "magpieRefreshRemoveAll": "Magpie returned an empty catalog. Confirming removes every saved model.",
     "magpieRefreshUnchanged": "The Magpie catalog matches the saved models.",
     "magpieRefreshSaved": "Magpie models updated.",
-    "magpieFailoverNote": "AUTO switches to another permitted, compatible model after Magpie becomes unreachable. A model you explicitly select does not switch; Octop reports that failure so you can pick another provider."
+    "magpieFailoverNote": "AUTO switches to another permitted, compatible model after Magpie becomes unreachable. A model you explicitly select does not switch; Octop reports that failure so you can pick another provider.",
+    "useAsExplainModel": "Use for explaining selections",
+    "explainModelEnabled": "Used for explaining selections",
+    "explainModelSet": "{{model}} now answers selection explanations",
+    "explainModelBadge": "Explain"
   },
   "advancedSettings": {
     "description": "Manage runtime configuration and environment variables.",
@@ -7422,7 +7440,13 @@
     "weknoraStep1": "Open WeKnora and create an API Key",
     "weknoraStep2": "Detect the local service or enter the deployment URL manually",
     "oauthCancelled": "Authorization cancelled",
-    "authorizing": "Waiting for authorization…"
+    "authorizing": "Waiting for authorization…",
+    "useAsExplainSource": "Use for explaining selections",
+    "explainSourceOn": "Explains selections — click to stop",
+    "explainSourceOff": "Use for explaining selections",
+    "explainSourceEnabled": "Now answers selection explanations",
+    "explainSourceDisabled": "No longer answers selection explanations",
+    "explainSourceFailed": "Update failed"
   },
   "mbtiPage": {
     "pickAgent": "Select an Agent first"

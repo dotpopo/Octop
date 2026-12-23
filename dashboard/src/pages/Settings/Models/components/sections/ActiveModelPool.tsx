@@ -5,7 +5,7 @@
  * Mirrors finnie's ActiveModelPool component.
  */
 import { useMemo, useState } from "react";
-import { Brain, Check, Info, Star, X, Zap } from "lucide-react";
+import { Brain, Check, Info, Sparkles, Star, X, Zap } from "lucide-react";
 import { Button, Empty, Popover, Segmented, Select, Tag, Tooltip } from "antd";
 import { message } from "@/utils/antdMessage";
 
@@ -26,6 +26,8 @@ interface ActiveModel {
 interface ActiveModelPoolProps {
   resolvedModels: ResolvedModel[];
   activeModel: ActiveModel;
+  /** The model that answers a selection explanation. */
+  explainModel: ActiveModel;
   providers: ProviderRow[];
   modelReasoning: Record<
     string,
@@ -44,6 +46,7 @@ interface GroupedModels {
 export function ActiveModelPool({
   resolvedModels,
   activeModel,
+  explainModel,
   providers,
   modelReasoning,
   onSaved,
@@ -99,6 +102,28 @@ export function ActiveModelPool({
           }),
         );
       }
+      await onSaved();
+    } catch (err) {
+      message.error(
+        err instanceof Error ? err.message : t("common.saveFailed"),
+      );
+    } finally {
+      setSetting(null);
+    }
+  };
+
+  const handleSetExplain = async (m: ResolvedModel) => {
+    const key = `${m.provider_name}/${m.model}`;
+    setSetting(key);
+    try {
+      // Picking a model clears the connector: the two sources are exclusive.
+      await preferencesApi.patch({
+        explain_model: key,
+        explain_connector: null,
+      });
+      message.success(
+        t("models.explainModelSet", { model: modelOptionLabel(m) }),
+      );
       await onSaved();
     } catch (err) {
       message.error(
@@ -314,6 +339,9 @@ export function ActiveModelPool({
                 const isPreferred =
                   m.provider_name === activeModel.provider_name &&
                   m.model === activeModel.model;
+                const isExplainModel =
+                  m.provider_name === explainModel.provider_name &&
+                  m.model === explainModel.model;
                 const isLoading = setting === key;
                 const isTesting = testingKey === key;
                 const canTest = providerHasKey.get(m.provider_id) ?? false;
@@ -328,6 +356,25 @@ export function ActiveModelPool({
                       isPreferred && styles.poolModelPreferred,
                     )}
                   >
+                    <Tooltip
+                      title={
+                        isExplainModel
+                          ? t("models.explainModelEnabled")
+                          : t("models.useAsExplainModel")
+                      }
+                    >
+                      <Button
+                        type="text"
+                        size="small"
+                        loading={isLoading}
+                        className={cx(
+                          styles.preferredBtn,
+                          isExplainModel && styles.preferredActive,
+                        )}
+                        onClick={() => void handleSetExplain(m)}
+                        icon={<Sparkles size={14} />}
+                      />
+                    </Tooltip>
                     <Tooltip
                       title={
                         isPreferred
@@ -364,6 +411,11 @@ export function ActiveModelPool({
                         {isPreferred ? (
                           <Tag className={styles.preferredBadge}>
                             {t("models.preferredBadge")}
+                          </Tag>
+                        ) : null}
+                        {isExplainModel ? (
+                          <Tag className={styles.preferredBadge}>
+                            {t("models.explainModelBadge")}
                           </Tag>
                         ) : null}
                       </span>

@@ -10,11 +10,14 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field, model_validator
 
 from octop.api.deps import current_user, get_server
+from octop.infra.connectors.catalog import get_catalog_entry
 from octop.infra.errors import ErrorCode, OctopError
 from octop.infra.users.preferences import (
     MAX_REMOTE_BROWSER_BOOKMARKS,
     PREFERENCES_KEY_TIMEZONE,
     ModelReasoningPreference,
+    get_explain_connector_from_json,
+    get_explain_model_from_json,
     get_model_reasoning_from_json,
     get_onboarding_completed_from_json,
     get_preferred_model_from_json,
@@ -67,6 +70,14 @@ class PreferencesResponse(BaseModel):
         default=None,
         description="Per-user preferred model ref. The global active model is only a fallback.",
     )
+    explain_model: str | None = Field(
+        default=None,
+        description="Per-user model used to explain a selection. Null means no model is picked yet.",
+    )
+    explain_connector: str | None = Field(
+        default=None,
+        description="Per-user connector kind used to explain a selection. Exclusive with explain_model.",
+    )
     model_reasoning: dict[str, ModelReasoningPreferenceModel] = Field(
         default_factory=dict,
         description="Per-model reasoning defaults for this user.",
@@ -89,6 +100,8 @@ class PatchPreferencesBody(BaseModel):
         description="Replace remote-browser bookmarks (max 12).",
     )
     preferred_model: str | None = None
+    explain_model: str | None = None
+    explain_connector: str | None = None
     model_reasoning: dict[str, ModelReasoningPreferenceModel] | None = None
     timezone: str | None = None
     sidebar_nav: SidebarNavLayoutModel | None = Field(
@@ -107,6 +120,8 @@ class PatchPreferencesBody(BaseModel):
                 "locale",
                 "remote_browser_bookmarks",
                 "preferred_model",
+                "explain_model",
+                "explain_connector",
                 "model_reasoning",
                 "timezone",
                 "sidebar_nav",
@@ -138,6 +153,8 @@ def _response(row: Any) -> PreferencesResponse:
         locale=normalize_locale(row.locale if row else None),
         remote_browser_bookmarks=_bookmarks_response(row),
         preferred_model=get_preferred_model_from_json(raw),
+        explain_model=get_explain_model_from_json(raw),
+        explain_connector=get_explain_connector_from_json(raw),
         model_reasoning={
             ref: ModelReasoningPreferenceModel(mode=pref.mode, effort=pref.effort)
             for ref, pref in get_model_reasoning_from_json(raw).items()
@@ -175,7 +192,12 @@ async def patch_preferences(
     if body.remote_browser_bookmarks is not None:
         items = [b.model_dump() for b in body.remote_browser_bookmarks]
         await server.user_manager.set_remote_browser_bookmarks(user.username, items)
-    if "preferred_model" in body.model_fields_set or body.model_reasoning is not None:
+    if (
+        "preferred_model" in body.model_fields_set
+        or "explain_model" in body.model_fields_set
+        or "explain_connector" in body.model_fields_set
+        or body.model_reasoning is not None
+    ):
         preferred: str | None | object = ...
         if "preferred_model" in body.model_fields_set:
             preferred = body.preferred_model
@@ -198,6 +220,44 @@ async def patch_preferences(
                     ErrorCode.RESOURCE_NOT_ALLOWED,
                     "resource is not visible to this user",
                 )
+        explain: str | None | object = ...
+        if "explain_model" in body.model_fields_set:
+            explain = body.explain_model
+            if (
+                explain is not None
+                and not server.app_runtime.agent_registry.providers.is_model_ref_usable(explain)
+            ):
+                raise OctopError(
+                    ErrorCode.SLASH_BAD_ARGS,
+                    "explain_model must reference an enabled model",
+                )
+            if (
+                explain is not None
+                and not server.app_runtime.agent_registry.model_ref_allowed_for_user(
+                    user.id,
+                    explain,
+                )
+            ):
+                raise OctopError(
+                    ErrorCode.RESOURCE_NOT_ALLOWED,
+                    "resource is not visible to this user",
+                )
+        explain_connector: str | None | object = ...
+        if "explain_connector" in body.model_fields_set:
+            explain_connector = body.explain_connector
+            if explain_connector is not None:
+                kind = str(explain_connector).strip()
+                if not kind:
+                    raise OctopError(
+                        ErrorCode.SLASH_BAD_ARGS,
+                        "invalid explain_connector",
+                    )
+                if get_catalog_entry(kind) is None:
+                    raise OctopError(
+                        ErrorCode.CONNECTOR_KIND_UNSUPPORTED,
+                        f"unknown connector kind: {kind}",
+                    )
+                explain_connector = kind
         reasoning = None
         if body.model_reasoning is not None:
             reasoning = {
@@ -207,6 +267,8 @@ async def patch_preferences(
         await server.user_manager.set_model_preferences(
             user.username,
             preferred_model=preferred,
+            explain_model=explain,
+            explain_connector=explain_connector,
             model_reasoning=reasoning,
         )
     if "timezone" in body.model_fields_set:

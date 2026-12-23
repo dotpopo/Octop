@@ -25,6 +25,10 @@ export interface UserPreferences {
   locale: string;
   remote_browser_bookmarks: RemoteBrowserBookmark[];
   preferred_model: string | null;
+  /** The model that answers a selection explanation. */
+  explain_model: string | null;
+  /** The connector that answers a selection explanation. Exclusive with explain_model. */
+  explain_connector: string | null;
   model_reasoning: Record<
     string,
     { mode: "auto" | "enabled" | "disabled"; effort?: string | null }
@@ -38,6 +42,8 @@ export type PatchPreferencesBody = {
   locale?: string;
   remote_browser_bookmarks?: RemoteBrowserBookmark[];
   preferred_model?: string | null;
+  explain_model?: string | null;
+  explain_connector?: string | null;
   model_reasoning?: UserPreferences["model_reasoning"];
   sidebar_nav?: SidebarNavLayoutPref | null;
   onboarding_completed?: boolean;

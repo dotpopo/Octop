@@ -611,7 +611,8 @@
     "WEBAUTHN_CONFIG_INVALID": "Passkeys are not available on this address yet. An administrator needs to enter this site’s domain and full URL under App settings → Passkeys. If that is already saved, open the exact URL that was registered. localhost does not need this setup.",
     "WEBAUTHN_INVALID_DOMAIN": "Passkeys need a hostname. Open Octop via http://localhost (not an IP address such as 127.0.0.1).",
     "WEBAUTHN_LOGIN_DISABLED": "Passkey sign-in on the login page is turned off. An administrator can enable it under App settings → Passkeys.",
-    "TEAM_DRAFT_INVALID": "That team template is not usable: two to six experts, and a name"
+    "TEAM_DRAFT_INVALID": "That team template is not usable: two to six experts, and a name",
+    "CONNECTOR_DISABLED": "This connector is not enabled."
   },
   "desktop": {
     "install_log_deps": "Installing Python dependencies…",
@@ -1211,6 +1212,12 @@
           "user_polish": "Role name: {name}\nPolish the following role description. Keep the same language as the draft when possible; otherwise use the language of this instruction.\n\n---\n{text}\n---",
           "user_generate": "Role name: {name}\nWrite one short description for this role based only on the name."
         }
+      },
+      "text": {
+        "explain": {
+          "system": "You are a concise explainer. The user gives a piece of selected text; explain what it means.\nHard rules:\n- Answer directly: do not restate the text or the question.\n- Say in one sentence what it is, then add the points that matter.\n- No greetings, no preamble, no sign-off.\n- Answer in the language of the text.\n- Output the explanation only.",
+          "user": "Explain the following:\n\n---\n{text}\n---"
+        }
       }
     }
   },
@@ -1226,6 +1233,9 @@
     "datasets_required": "Choose dataset_ids from list_datasets or configure default dataset IDs before searching.",
     "invalid_id": "A valid {field} is required.",
     "unknown_tool": "Unknown RAGFlow tool: {name}"
+  },
+  "doubao_work": {
+    "token_required": "A Doubao Cookie (sessionid) is required."
   },
   "migrate": {
     "not_found": "No {source} installation was found. Pass its directory with --from.",

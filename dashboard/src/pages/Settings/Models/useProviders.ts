@@ -106,6 +106,8 @@ export interface UseProvidersResult {
   presets: ProviderPreset[];
   resolvedModels: ResolvedModel[];
   activeModel: { provider_name: string; model: string };
+  /** The model the user picked for explaining a selection. */
+  explainModel: { provider_name: string; model: string };
   modelReasoning: Record<
     string,
     { mode: "auto" | "enabled" | "disabled"; effort?: string | null }
@@ -121,6 +123,10 @@ export function useProviders(): UseProvidersResult {
   const [presets, setPresets] = useState<ProviderPreset[]>([]);
   const [resolvedModels, setResolvedModels] = useState<ResolvedModel[]>([]);
   const [activeModel, setActiveModel] = useState({
+    provider_name: "",
+    model: "",
+  });
+  const [explainModel, setExplainModel] = useState({
     provider_name: "",
     model: "",
   });
@@ -186,6 +192,31 @@ export function useProviders(): UseProvidersResult {
           : { provider_name: "", model: "" },
       );
       setModelReasoning(preferences?.model_reasoning || {});
+      // The model used for explaining a selection. Without a saved choice the
+      // first model of the pool answers, so the feature works before anyone
+      // visits this page. A connector is the other source and is exclusive:
+      // when one is picked, no model is active.
+      const explainParts = (preferences?.explain_model || "").split("/");
+      const savedExplain =
+        explainParts.length > 1
+          ? {
+              provider_name: explainParts[0],
+              model: explainParts.slice(1).join("/"),
+            }
+          : null;
+      const firstModel = resolved[0];
+      const connectorExplain = preferences?.explain_connector || "";
+      setExplainModel(
+        connectorExplain
+          ? { provider_name: "", model: "" }
+          : savedExplain ??
+              (firstModel
+                ? {
+                    provider_name: firstModel.provider_name,
+                    model: firstModel.model,
+                  }
+                : { provider_name: "", model: "" }),
+      );
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : t("models.loadProvidersFailed");
@@ -206,6 +237,7 @@ export function useProviders(): UseProvidersResult {
     presets,
     resolvedModels,
     activeModel,
+    explainModel,
     modelReasoning,
     loading,
     error,
